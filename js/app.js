@@ -228,10 +228,11 @@
       const who = people[color];
       const face = who.rating ? avatar(who) : `<span class="avatar">${pieceSVG(color === 'w' ? 'K' : 'k')}</span>`;
       el.innerHTML = `${face}<strong>${escapeHTML(who.name)}</strong>${who.rating ? `<span class="rating">${who.rating}</span>` : ''}
-        <span class="taken">${taken}${lead > 0 ? `<b>+${lead}</b>` : ''}</span>`;
+        <span class="taken">${taken}${lead > 0 ? `<b>+${lead}</b>` : ''}</span><span class="clock" data-color="${color}" hidden></span>`;
     };
     fill($('player-top'), drawnFlipped ? 'w' : 'b');
     fill($('player-bottom'), drawnFlipped ? 'b' : 'w');
+    drawClocks();
   }
 
   function drawMoves() {
@@ -270,6 +271,7 @@
     $('next').hidden = !up;
     if (up) $('next').textContent = `Play ${up.name}, ${up.rating}`;
     $('rematch').classList.toggle('primary', !up);
+    $('rematch').textContent = foe && foe.remote ? 'New opponent' : 'Rematch';
     $('status').textContent = text;
     $('chat').textContent = notice || chat;
     $('chat').hidden = !(notice || chat);
@@ -283,11 +285,18 @@
     $('undo').disabled = !!result || !game.history.some((h) => !foe || colorOf(h.m.piece) === me);
     $('draw').hidden = !!foe && !online; // bots do not discuss draws
     $('draw').disabled = !!result || offered === 'you';
-    $('draw').textContent = offered === 'you' ? 'Offered' : offered === 'them' ? 'Accept draw' : 'Draw';
+    if ($('draw').textContent !== 'Sure?' || result || offered) $('draw').textContent = offered === 'you' ? 'Offered' : offered === 'them' ? 'Accept draw' : 'Draw';
     $('draw').classList.toggle('waiting', offered === 'them');
     if (offered === 'them' && !result) $('status').textContent = `${foe.name} offers a draw`;
+    const claim = link && link.gone && !result;
+    $('claim').hidden = !claim;
+    if (claim) {
+      const wait = Math.ceil((link.gone - Date.now()) / 1000);
+      $('claim').disabled = wait > 0;
+      $('claim').textContent = wait > 0 ? `They left. Claim the win in ${wait}s` : 'Claim the win';
+    }
     $('resign').disabled = !!result;
-    $('resign').textContent = 'Resign';
+    if ($('resign').textContent !== 'Sure?' || result) $('resign').textContent = foe && foe.remote && game.history.length < 2 ? 'Abort' : 'Resign';
     $('nav-first').disabled = $('nav-prev').disabled = view === 0;
     $('nav-last').disabled = $('nav-next').disabled = live();
   }
@@ -339,7 +348,7 @@
       if (!m) break;
       addMove(m);
     }
-    result = game.result();
+    result = verdict();
     view = boards.length - 1;
     if (!moves.length) say('hi');
     go('game');
@@ -374,11 +383,17 @@
   }
   const uciMoves = () => game.history.map((h) => Chess.uci(h.m));
 
+  // On Lichess only a finished position ends the game here; the rest is its call.
+  const verdict = () => {
+    const r = game.result();
+    return r && foe && foe.remote && !['checkmate', 'stalemate'].includes(r.reason) ? null : r;
+  };
+
   function commit(m) {
     const wasLive = live();
     const byMe = game.turn === me;
     addMove(m);
-    result = game.result();
+    result = verdict();
     if (result) {
       noteResult();
       say(!result.winner ? 'none' : result.winner === me ? 'lose' : 'win');
@@ -388,7 +403,7 @@
     if (wasLive || result) view = boards.length - 1;
     sound(result ? 'end' : game.inCheck() ? 'check' : m.captured ? 'capture' : 'move');
     nextTurn();
-    if (byMe && link) sync();
+    if (byMe && link && !link.applying) sync();
   }
 
   var thinking = 0; // changes whenever a pending bot move becomes stale
@@ -428,7 +443,11 @@
   var link = null; // { id, state, timer, busy, again, failed }
 
   function closeLink() {
-    if (link) clearTimeout(link.timer);
+    if (link) {
+      clearTimeout(link.timer);
+      clearInterval(link.ticker);
+      if (link.remote) Lichess.remote.leave(link.remote);
+    }
     link = null;
   }
 
@@ -443,6 +462,7 @@
   async function sync(act) {
     const l = link;
     if (!l) return;
+    if (l.remote) { tellLichess(l, act); return; }
     if (l.busy) { l.again = act || l.again || 'game_get'; return; }
     l.busy = true;
     clearTimeout(l.timer);
@@ -490,6 +510,110 @@
     } else if (!['done', 'void', 'claimed'].includes(l.state.status)) {
       l.timer = setTimeout(sync, document.hidden ? 5000 : l.failed ? 3000 : 1500);
     }
+  }
+
+  /* ---------- Lichess games: it streams the state, we send moves ---------- */
+  function startRemote(opponent, color, moves, t) {
+    newGame({ online: true, remote: true, ...opponent }, color, moves);
+    link = { remote: t, state: { draw: null }, clock: null };
+    link.ticker = setInterval(drawClocks, 100);
+    draw();
+  }
+
+  async function tellLichess(l, act) {
+    const t = l.remote;
+    const over = game.result();
+    const plies = game.history.length;
+    try {
+      if (act === 'game_resign') await Lichess.remote.resign(t, plies);
+      else if (act === 'game_draw') await Lichess.remote.draw(t, !!over);
+      else {
+        l.pending = plies;
+        const m = uciMoves()[plies - 1];
+        for (let i = 0; ; i++) { // a lost connection should not lose the move
+          try { await Lichess.remote.move(t, m); break; } catch (err) {
+            if (l !== link) return;
+            if (i === 2 || !err.offline) throw err;
+            await new Promise((r) => setTimeout(r, 700 * (i + 1)));
+            if (l !== link || l.pending !== plies) return; // it did arrive
+          }
+        }
+      }
+      notice = '';
+    } catch (err) {
+      if (l !== link) return;
+      notice = err.message;
+      if (!act && l.last) { l.pending = 0; matchRemote(l, l.last); } // back to what Lichess has
+    }
+    if (l === link) drawStatus();
+  }
+
+  function matchRemote(l, moves) {
+    const local = uciMoves();
+    const same = local.every((u, i) => u === moves[i] || (i >= moves.length && l.pending === local.length && i === local.length - 1));
+    if (!same) { // a takeback, a refused move, or moves made elsewhere
+      const ply = moves.length;
+      game = new Chess();
+      sans = [];
+      boards = [game.board.slice()];
+      for (const u of moves) addMove(game.find(u));
+      result = verdict();
+      view = ply;
+      nextTurn();
+      return;
+    }
+    l.applying = true;
+    while (game.history.length < moves.length) {
+      const m = game.find(moves[game.history.length]);
+      if (!m) break;
+      commit(m);
+    }
+    l.applying = false;
+    if (moves.length >= l.pending) l.pending = 0;
+  }
+
+  function remoteState(t, s) {
+    const l = link;
+    if (!l || l.remote !== t) return;
+    if (s.failed !== undefined) l.failed = s.failed;
+    if (s.gone !== undefined) l.gone = s.gone;
+    if (s.moves) {
+      l.last = s.moves;
+      l.state = { draw: s.draw };
+      matchRemote(l, s.moves);
+      l.clock = { ...s.clock, at: performance.now() };
+      if (s.result) {
+        clearInterval(l.ticker);
+        const ended = !!result;
+        result = s.result;
+        if (!ended) sound('end');
+        nextTurn();
+      }
+    }
+    drawPlayers();
+    drawStatus();
+  }
+
+  function clockText(color) {
+    const c = link && link.clock;
+    if (!c || c[color] === undefined) return null;
+    const left = Math.max(0, c[color] - (c.running === color ? performance.now() - c.at : 0));
+    const sec = Math.floor(left / 1000);
+    const pad = (n) => String(n).padStart(2, '0');
+    const h = Math.floor(sec / 3600);
+    return { low: left < 20000, on: c.running === color,
+      text: left < 10000 ? `0:0${(left / 1000).toFixed(1)}` : h ? `${h}:${pad(Math.floor(sec / 60) % 60)}:${pad(sec % 60)}` : `${Math.floor(sec / 60)}:${pad(sec % 60)}` };
+  }
+  function drawClocks() {
+    for (const el of document.querySelectorAll('.clock')) {
+      const c = clockText(el.dataset.color);
+      el.hidden = !c;
+      if (!c) continue;
+      el.textContent = c.text;
+      el.classList.toggle('low', c.low);
+      el.classList.toggle('on', c.on);
+    }
+    if (link && link.gone && !result) drawStatus();
   }
 
   // Take back to the player's previous decision, bot reply included.
@@ -648,11 +772,12 @@
       flipped = me === 'b';
     }
     app.dataset.screen = screen;
-    for (const s of ['menu', 'bots', 'friends', 'settings', 'game', 'analysis']) $('screen-' + s).hidden = s !== screen;
+    for (const s of ['menu', 'bots', 'friends', 'settings', 'game', 'analysis', 'lichess']) $('screen-' + s).hidden = s !== screen;
     if (screen === 'menu') $('continue').hidden = !saved;
     if (screen === 'bots') drawBots();
     if (screen === 'settings') drawBoard();
     Friends.shown(screen);
+    Lichess.shown(screen);
     scrollTo(0, 0);
   }
 
@@ -661,11 +786,12 @@
     thinking++;
     cancelInput();
     const wasOnline = !!link;
+    const wasRemote = wasOnline && !!link.remote;
     if (wasOnline) {
       closeLink();
       playing = false;
     }
-    go(wasOnline ? 'friends' : 'menu');
+    go(wasRemote ? 'lichess' : wasOnline ? 'friends' : 'menu');
   }
 
   /* ---------- Choosing a bot ---------- */
@@ -745,6 +871,14 @@
     if (CREATORS.includes(chosen)) $('pick-rating').textContent = chosen.rating;
   }
 
+  // Engine help during a Lichess game is cheating, so the engine stays shut.
+  async function unlessPlaying(realTimeOnly, then) {
+    if (await Lichess.busy(realTimeOnly)) {
+      $('locked').hidden = false;
+      setTimeout(() => { $('locked').hidden = true; }, 6000);
+    } else then();
+  }
+
   document.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', toMenu));
   $('play').addEventListener('click', () => go('bots'));
   $('open-friends').addEventListener('click', () => go('friends'));
@@ -768,10 +902,11 @@
   });
   $('start').addEventListener('click', () => {
     const c = document.querySelector('[name=color]:checked').value;
-    newGame(chosen.custom ? stockfishAt(custom.power, custom.time) : chosen, c === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : c);
+    unlessPlaying(true, () => newGame(chosen.custom ? stockfishAt(custom.power, custom.time) : chosen, c === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : c));
   });
   // A rematch swaps colors, as over a real board.
   $('rematch').addEventListener('click', () => {
+    if (foe && foe.remote) { toMenu(); return; }
     if (foe && foe.online) { Friends.challenge(foe.name); toMenu(); return; }
     newGame(foe, foe ? other(me) : 'w');
   });
@@ -780,10 +915,11 @@
     const moves = uciMoves();
     const here = g && g.moves.join() === moves.join() ? g
       : { me: foe ? me : null, foe: foe && { id: foe.id, name: foe.name, rating: foe.rating }, winner: result.winner, reason: result.reason, moves };
-    closeLink();
-    Analysis.open(here);
+    unlessPlaying(false, () => { closeLink(); Analysis.open(here); });
   });
-  $('open-analysis').addEventListener('click', () => Analysis.open(null));
+  $('open-analysis').addEventListener('click', () => unlessPlaying(false, () => Analysis.open(null)));
+  $('open-lichess').addEventListener('click', () => go('lichess'));
+  $('claim').addEventListener('click', () => { if (link && link.remote) Lichess.remote.claimWin(link.remote).catch((err) => { notice = err.message; drawStatus(); }); });
   $('next').addEventListener('click', () => newGame(nextUp(foe), me));
   $('undo').addEventListener('click', undo);
   $('flip').addEventListener('click', () => {
@@ -830,9 +966,10 @@
     sound,
     recent,
   };
-  self.Game = { startOnline, inGame, bots: () => record, keepBots: () => store.set('record', record) };
+  self.Game = { go, startRemote, remote: remoteState, startOnline, inGame, bots: () => record, keepBots: () => store.set('record', record) };
   applySettings();
   drawSquares();
   Friends.start();
   go('menu');
+  Lichess.start();
 })();
