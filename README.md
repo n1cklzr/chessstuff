@@ -1,10 +1,19 @@
-# chessstuff
+# Chess Fun
 
-A simple browser chess game. No build step and no dependencies: open `index.html`.
+A simple browser chess game with a cast of bots, adjustable Stockfish and online friends.
+No build step. Serve the folder over HTTP (for example `python3 -m http.server`), since
+browsers do not start background workers from `file://`.
 
 - `js/chess.js`: the rules
-- `js/bot.js`: the bot; levels are a table of numbers
-- `js/roster.js`: names, ratings and looks of the opponents
-- `js/pieces.js`: piece drawings
-- `js/app.js`: board, menu, settings and game flow
+- `js/bot.js`: the built-in bots, up to 1400
+- `js/engine.js`: Stockfish in a worker, for everyone stronger
+- `js/roster.js`: names, ratings, lines and habits of every bot
+- `js/avatars.js`, `js/pieces.js`: drawings
+- `js/net.js`, `js/friends.js`: accounts, friends, challenges
+- `js/app.js`: board, menus, settings and game flow
 - `tests/`: run with `node --test`
+
+Stockfish (`vendor/stockfish`) is GPL-3.0 licensed; see the notes there.
+
+The friends database is the Supabase project `chess-fun`. Its schema is in that project's
+migration history (`supabase db pull` copies it here).

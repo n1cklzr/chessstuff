@@ -21,3 +21,10 @@ test('strong bots take a mate in one', () => {
     assert.equal(Chess.uci(Bot.pick(g, level)), 'a1a8');
   }
 });
+
+test('in-between ratings and habits work', () => {
+  const g = new Chess();
+  for (const rating of [1, 250, 350, 600, 900, 1100, 1400]) assert.ok(Bot.pick(g, rating));
+  const fond = Array.from({ length: 20 }, () => Bot.pick(g, 900, seeded(3), { n: 900 }).piece);
+  assert.ok(fond.every((p) => p === 'N'));
+});

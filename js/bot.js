@@ -112,8 +112,24 @@
     return alpha;
   }
 
-  function pick(g, level = 500, rng = Math.random) {
-    const L = LEVELS[level];
+  // Settings for any rating from 250 up, blended between the measured levels.
+  function levelFor(rating) {
+    if (LEVELS[rating]) return LEVELS[rating];
+    if (rating > 1250) return LEVELS[1400];
+    const steps = [250, 500, 800, 1100];
+    const r = Math.max(250, Math.min(1100, rating));
+    const hi = steps.find((x) => x >= r);
+    const lo = steps[Math.max(0, steps.indexOf(hi) - 1)];
+    const t = hi === lo ? 0 : (r - lo) / (hi - lo);
+    const out = { ...LEVELS[lo] };
+    for (const k of ['looksAhead', 'seesMate', 'missesCapture', 'random', 'noise']) out[k] += (LEVELS[hi][k] - out[k]) * t;
+    return out;
+  }
+
+  // `style` is how fond the character is of certain moves, in centipawns:
+  // a piece letter, 'take', 'check' or 'castle'.
+  function pick(g, rating = 500, rng = Math.random, style = {}) {
+    const L = levelFor(rating);
     const moves = g.moves();
     if (!moves.length) return null;
     if (rng() < L.random) return moves[Math.floor(rng() * moves.length)];
@@ -127,7 +143,9 @@
       const recapture = last && last.captured && last.to === m.to;
       let bias = (rng() + rng() + rng() - 1.5) * 2 * L.noise;
       if (m.captured && !recapture && rng() < L.missesCapture) bias -= 400;
+      bias += (style[m.piece.toLowerCase()] || 0) + (m.captured && style.take || 0) + (m.flag === 'castle' && style.castle || 0);
       g.make(m);
+      if (style.check && g.inCheck()) bias += style.check;
       const over = !g.moves().length;
       const mate = over && g.inCheck();
       // Avoid shuffling back and forth when it is winning.

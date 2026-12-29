@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chess</title>
-<link rel="icon" href="data:,">
+<title>Chess Fun</title>
+<meta name="description" content="A free, simple chess game. Beat a cast of characters, set your own Stockfish level, or challenge friends.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%233f7d4e'/%3E%3Cg transform='translate%286 5%29 scale%28.82%29'%3E%3Cpath d='M32 6a13 13 0 0 1 8 23.3c5 2 8 5.2 8 9.700h-7c.8 6 3 10 8 13 2.500 1.500 3 4 3 7H12c0-3 .5-5.500 3-7 5-3 7.2-7 8-13h-7c0-4.500 3-7.700 8-9.700A13 13 0 0 1 32 6z' fill='%23fff'/%3E%3Cg fill='%232b5636'%3E%3Ccircle cx='27' cy='18' r='1.9'/%3E%3Ccircle cx='37' cy='18' r='1.9'/%3E%3C/g%3E%3Cpath d='M27 23c3 3 7 3 10 0' fill='none' stroke='%232b5636' stroke-width='2.2' stroke-linecap='round'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -21,34 +22,79 @@
 
   <aside class="panel">
     <section class="screen" id="screen-menu">
-      <h1>Chess</h1>
-      <nav class="tiles" aria-label="Main menu">
-        <button class="tile" id="continue" hidden><span class="avatar" id="continue-avatar"></span><span><strong>Continue</strong><small id="continue-info"></small></span><svg class="go" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
-        <button class="tile" id="play"><span class="avatar" id="play-avatar"></span><span><strong>Play a bot</strong><small id="play-info"></small></span><svg class="go" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
-        <button class="tile" id="two"><span class="avatar pair" id="two-avatar"></span><span><strong>Two players</strong><small>Take turns on this screen</small></span><svg class="go" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
-        <button class="tile" id="open-settings"><span class="avatar"><svg class="glyph" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></span><span><strong>Settings</strong><small>Board, sound and appearance</small></span><svg class="go" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6a13 13 0 0 1 8 23.3c5 2 8 5.2 8 9.700h-7c.8 6 3 10 8 13 2.500 1.500 3 4 3 7H12c0-3 .5-5.500 3-7 5-3 7.2-7 8-13h-7c0-4.500 3-7.700 8-9.700A13 13 0 0 1 32 6z" fill="var(--accent)"/><g fill="var(--on-accent)"><circle cx="27" cy="18" r="1.9"/><circle cx="37" cy="18" r="1.9"/></g><path d="M27 23c3 3 7 3 10 0" fill="none" stroke="var(--on-accent)" stroke-width="2.2" stroke-linecap="round"/></svg>
+      <h1>Chess Fun</h1>
+      <nav aria-label="Main menu">
+        <button class="btn primary" id="continue" hidden>Continue game</button>
+        <button class="btn primary" id="play">Play bots</button>
+        <button class="btn" id="open-friends">Friends <span class="count" id="friends-count" hidden></span></button>
+        <button class="btn" id="two">Two players</button>
+        <button class="btn" id="open-settings">Settings</button>
       </nav>
-      <div class="ladder">
-        <p id="ladder-title"></p>
-        <div id="ladder"></div>
+    </section>
+
+    <section class="screen" id="screen-bots" hidden>
+      <header><button class="icon" data-back aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Play bots</h2></header>
+      <div class="choose">
+        <div class="lists">
+          <h3>Characters</h3>
+          <div class="cards" id="bots-characters"></div>
+          <h3>Stockfish</h3>
+          <div class="cards" id="bots-stockfish"></div>
+          <h3 id="creators-title">Creators</h3>
+          <div class="cards" id="bots-creators"></div>
+          <p class="fine">Creator bots are a fan tribute: Stockfish set to each person's chess.com blitz rating, up to its 3190 limit. They are not made or endorsed by the creators or by chess.com.</p>
+        </div>
+        <div class="pick">
+          <div class="pick-who">
+            <span class="avatar" id="pick-face"></span>
+            <div>
+              <p class="pick-title"><strong id="pick-name"></strong> <span class="rating" id="pick-rating"></span></p>
+              <p id="pick-about"></p>
+              <p id="pick-record"></p>
+            </div>
+          </div>
+          <div id="pick-custom" class="custom" hidden>
+            <label for="power">Strength <output id="power-value" for="power"></output></label>
+            <input type="range" id="power">
+            <fieldset class="field">
+              <legend>Thinking time</legend>
+              <div class="segmented">
+                <label><input type="radio" name="time" value="400"><span>Quick</span></label>
+                <label><input type="radio" name="time" value="1500"><span>Normal</span></label>
+                <label><input type="radio" name="time" value="5000"><span>Long</span></label>
+              </div>
+            </fieldset>
+          </div>
+          <fieldset class="field">
+            <legend>Play as</legend>
+            <div class="segmented" id="color-choice">
+              <label><input type="radio" name="color" value="w" checked><span>White</span></label>
+              <label><input type="radio" name="color" value="random"><span>Random</span></label>
+              <label><input type="radio" name="color" value="b"><span>Black</span></label>
+            </div>
+          </fieldset>
+          <button class="btn primary" id="start">Start game</button>
+        </div>
       </div>
     </section>
 
-    <section class="screen" id="screen-setup" hidden>
-      <header><button class="icon" data-back aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Play a bot</h2></header>
-      <fieldset class="field">
-        <legend>Opponent</legend>
-        <div class="bots" id="bots"></div>
-      </fieldset>
-      <fieldset class="field">
-        <legend>Play as</legend>
-        <div class="segmented" id="color-choice">
-          <label><input type="radio" name="color" value="w" checked><span>White</span></label>
-          <label><input type="radio" name="color" value="random"><span>Random</span></label>
-          <label><input type="radio" name="color" value="b"><span>Black</span></label>
-        </div>
-      </fieldset>
-      <button class="btn primary" id="start">Start game</button>
+    <section class="screen" id="screen-friends" hidden>
+      <header><button class="icon" data-back aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Friends</h2></header>
+      <p class="note" id="friends-note" role="status" hidden></p>
+      <form id="signin" class="box">
+        <h3 id="sign-title"></h3>
+        <label>Name<input id="sign-name" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="16" required></label>
+        <label>Password<input id="sign-pass" type="password" minlength="8" maxlength="72" required></label>
+        <p class="fine" id="sign-hint">3 to 16 letters or numbers for the name, 8 or more characters for the password. We don't ask for an email, so a forgotten password can't be reset.</p>
+        <button class="btn primary" id="sign-go"></button>
+        <button class="btn plain" type="button" id="sign-swap"></button>
+      </form>
+      <div id="account" hidden>
+        <div class="box" id="friends-me"></div>
+        <form id="add-friend"><input id="add-name" aria-label="Friend's name" placeholder="Friend's name" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="16"><button class="btn primary">Add friend</button></form>
+        <div id="friends-list"></div>
+      </div>
     </section>
 
     <section class="screen" id="screen-settings" hidden>
@@ -80,7 +126,7 @@
     </section>
 
     <section class="screen" id="screen-game" hidden>
-      <header><button class="icon" data-back aria-label="Back to menu"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="status" aria-live="polite"></h2></header>
+      <header><button class="icon" data-back aria-label="Leave game"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div aria-live="polite"><h2 id="status"></h2><p id="chat"></p></div></header>
       <div class="over" id="over" hidden>
         <p id="over-reason"></p>
         <button class="btn primary" id="next" hidden></button>
@@ -96,15 +142,25 @@
       <div class="actions">
         <button class="btn" id="undo">Undo</button>
         <button class="btn" id="flip">Flip</button>
-        <button class="btn" id="resign">Resign</button>
+        <button class="btn draw" id="draw">Draw</button>
+        <button class="btn resign" id="resign">Resign</button>
       </div>
     </section>
   </aside>
 </main>
+<div class="invite" id="invite" role="status" hidden>
+  <strong id="invite-text"></strong>
+  <button class="btn small primary" id="invite-yes">Play</button>
+  <button class="btn small" id="invite-no">No</button>
+</div>
 <script src="js/chess.js"></script>
 <script src="js/bot.js"></script>
 <script src="js/roster.js"></script>
 <script src="js/pieces.js"></script>
+<script src="js/avatars.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/net.js"></script>
+<script src="js/friends.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

@@ -38,7 +38,6 @@
       store.set('settings', settings);
       applySettings();
       drawMarks();
-      if (el.name === 'animate') demoStep();
       if (el.name === 'sound' && el.checked) sound('move');
     });
   });
@@ -82,61 +81,39 @@
   let legal = [];
   let selected = -1;
   let botTimer = 0;
-  let foe = ROSTER[1];  // the bot being played, or null for two players
+  let foe = null;       // a bot, an online friend, or null for two players here
 
   const turnOwner = () => (foe ? me : game.turn); // whose pieces may be moved
   const inGame = () => app.dataset.screen === 'game';
   const live = () => view === boards.length - 1;
   const canMove = () => inGame() && playing && !result && live() && game.turn === turnOwner();
 
-  /* ---------- Bots: results against each, and who is next ---------- */
-  const record = store.get('record') || {}; // rating -> { w, l, d }
-  const beaten = (bot) => (record[bot.rating]?.w || 0) > 0;
-  const nextBot = () => ROSTER.find((b) => !beaten(b)) || ROSTER[ROSTER.length - 1];
-  const avatar = (bot) => `<span class="avatar" style="background:${bot.color}">${pieceSVG(bot.piece.toUpperCase())}</span>`;
+  /* ---------- Results against each bot ---------- */
+  const OLD_IDS = { 250: 'pip', 500: 'milo', 800: 'nora', 1100: 'otto', 1400: 'vera' }; // from the first version
+  const record = {}; // bot id -> { w, l, d }
+  for (const [id, r] of Object.entries(store.get('record') || {})) record[OLD_IDS[id] || id] = r;
+  const beaten = (bot) => (record[bot.id]?.w || 0) > 0;
+  const avatar = (who) => `<span class="avatar">${portrait(who)}</span>`;
 
   function noteResult() {
-    if (!foe) return;
-    const r = (record[foe.rating] = record[foe.rating] || { w: 0, l: 0, d: 0 });
+    if (!foe || foe.online) return;
+    const r = (record[foe.id] = record[foe.id] || { w: 0, l: 0, d: 0 });
     r[!result.winner ? 'd' : result.winner === me ? 'w' : 'l']++;
     store.set('record', record);
+    Friends.saveBots(record);
   }
 
-  /* ---------- Demo: two bots play on the board behind the menus ---------- */
-  const demo = { game: new Chess(), w: null, b: null, sans: [], timer: 0 };
-  const still = matchMedia('(prefers-reduced-motion: reduce)');
-
-  function demoStep() {
-    clearTimeout(demo.timer);
-    if (inGame() || !settings.animate || still.matches) return;
-    let wait = 1300;
-    if (!document.hidden) {
-      if (!demo.w || demo.game.result() || demo.sans.length >= 160) {
-        const i = Math.floor(Math.random() * 3); // the slower thinkers stay out
-        const pair = [ROSTER[i], ROSTER[i + 1]];
-        if (Math.random() < 0.5) pair.reverse();
-        [demo.w, demo.b] = pair;
-        demo.game = new Chess();
-        demo.sans = [];
-      } else {
-        const m = Bot.pick(demo.game, (demo.game.turn === 'w' ? demo.w : demo.b).rating);
-        demo.sans.push(demo.game.san(m));
-        demo.game.play(m);
-        if (demo.game.result()) wait = 4000;
-      }
-      drawBoard();
-    }
-    demo.timer = setTimeout(demoStep, wait);
+  /* ---------- Characters talk ---------- */
+  let chat = '';
+  function say(kind, chance = 1) {
+    const lines = foe && foe.lines && foe.lines[kind];
+    if (lines && Math.random() < chance) chat = lines[Math.floor(Math.random() * lines.length)];
   }
 
-  // What the board shows right now: the real game, or the demo behind menus.
+  // What the board shows: the game, or a still board behind the settings.
   function shown() {
-    if (!inGame()) {
-      const h = demo.game.history;
-      return { board: demo.game.board, last: h.length ? h[h.length - 1].m : null, san: demo.sans[h.length - 1], ply: h.length, w: demo.w, b: demo.b };
-    }
-    const you = { name: 'You', piece: 'k' };
-    const side = (c) => (!foe ? { name: c === 'w' ? 'White' : 'Black', piece: 'k' } : c === me ? you : foe);
+    const you = { name: 'You' };
+    const side = (c) => (!foe ? { name: c === 'w' ? 'White' : 'Black' } : c === me ? you : foe);
     return { board: boards[view], last: view ? game.history[view - 1].m : null, san: sans[view - 1], ply: view, w: side('w'), b: side('b') };
   }
 
@@ -156,7 +133,7 @@
 
   let drawnFlipped = null;
   function drawSquares() {
-    const want = inGame() && flipped;
+    const want = flipped;
     if (want === drawnFlipped) return;
     drawnFlipped = want;
     $('squares').textContent = '';
@@ -245,9 +222,8 @@
       for (const t of 'pnbrq') taken += pieceSVG(cast(t)).repeat(Math.max(0, FULL[t] - (count[cast(t)] || 0)));
       const lead = color === 'w' ? balance : -balance;
       const who = people[color];
-      if (!who) { el.innerHTML = ''; return; } // the demo has not started
       const face = who.rating ? avatar(who) : `<span class="avatar">${pieceSVG(color === 'w' ? 'K' : 'k')}</span>`;
-      el.innerHTML = `${face}<strong>${who.name}</strong>${who.rating ? `<span class="rating">${who.rating}</span>` : ''}
+      el.innerHTML = `${face}<strong>${escapeHTML(who.name)}</strong>${who.rating ? `<span class="rating">${who.rating}</span>` : ''}
         <span class="taken">${taken}${lead > 0 ? `<b>+${lead}</b>` : ''}</span>`;
     };
     fill($('player-top'), drawnFlipped ? 'w' : 'b');
@@ -281,20 +257,32 @@
   function drawStatus() {
     const side = (c) => (c === 'w' ? 'White' : 'Black');
     let text = !foe ? `${side(game.turn)} to move` : game.turn === me ? 'Your move' : `${foe.name} is thinking`;
+    if (link && link.failed && !result) text = 'Reconnecting';
     if (result) {
-      text = !result.winner ? 'Draw' : !foe ? `${side(result.winner)} won`
+      text = result.void ? 'Game cancelled' : !result.winner ? 'Draw' : !foe ? `${side(result.winner)} won`
         : result.winner === me ? `You beat ${foe.name}` : `${foe.name} won`;
-      const up = foe && result.winner === me ? ROSTER[ROSTER.indexOf(foe) + 1] : null;
-      $('next').hidden = !up;
-      if (up) $('next').textContent = `Play ${up.name}, ${up.rating}`;
-      $('rematch').classList.toggle('primary', !up);
     }
+    const up = result && foe && !foe.online && result.winner === me ? nextUp(foe) : null;
+    $('next').hidden = !up;
+    if (up) $('next').textContent = `Play ${up.name}, ${up.rating}`;
+    $('rematch').classList.toggle('primary', !up);
     $('status').textContent = text;
+    $('chat').textContent = notice || chat;
+    $('chat').hidden = !(notice || chat);
     $('over').hidden = !result;
     if (result) $('over-reason').textContent = `By ${result.reason}.`;
+
+    const online = !!(foe && foe.online);
+    const offered = online && link && link.state.draw;
+    $('undo').hidden = online;
     $('undo').disabled = !!result || !game.history.some((h) => !foe || colorOf(h.m.piece) === me);
+    $('draw').hidden = !!foe && !online; // bots do not discuss draws
+    $('draw').disabled = !!result || offered === 'you';
+    $('draw').textContent = offered === 'you' ? 'Offered' : offered === 'them' ? 'Accept draw' : 'Draw';
+    $('draw').classList.toggle('waiting', offered === 'them');
+    if (offered === 'them' && !result) $('status').textContent = `${foe.name} offers a draw`;
     $('resign').disabled = !!result;
-    disarmResign();
+    $('resign').textContent = 'Resign';
     $('nav-first').disabled = $('nav-prev').disabled = view === 0;
     $('nav-last').disabled = $('nav-next').disabled = live();
   }
@@ -312,6 +300,12 @@
     drawStatus();
   }
 
+  // The next stronger character. Mittens and the engine have no "next".
+  function nextUp(bot) {
+    const i = CHARACTERS.indexOf(bot);
+    return i > 0 ? CHARACTERS[i + 1] || null : null;
+  }
+
   function show(ply) {
     cancelInput();
     view = Math.max(0, Math.min(boards.length - 1, ply));
@@ -320,7 +314,11 @@
 
   /* ---------- Game flow ---------- */
   function newGame(opponent, color, moves = []) {
+    closeLink();
     foe = opponent;
+    chat = '';
+    notice = '';
+    thinking++;
     clearTimeout(botTimer);
     cancelInput();
     game = new Chess();
@@ -337,6 +335,7 @@
     }
     result = game.result();
     view = boards.length - 1;
+    if (!moves.length) say('hi');
     go('game');
     nextTurn();
   }
@@ -347,35 +346,136 @@
     boards.push(game.board.slice());
   }
 
+  let saved = store.get('game'); // the unfinished game on this device
   function save() {
-    store.set('game', playing && !result && game.history.length
-      ? { me, bot: foe ? foe.rating : null, moves: game.history.map((h) => Chess.uci(h.m)) } : null);
+    if (foe && foe.online) return; // friends' games live on the server
+    saved = playing && !result && game.history.length
+      ? { me, bot: foe ? foe.id : null, power: foe && foe.custom ? foe.power : undefined, time: foe ? foe.time : undefined, moves: uciMoves() } : null;
+    store.set('game', saved);
   }
+  const uciMoves = () => game.history.map((h) => Chess.uci(h.m));
 
   function commit(m) {
     const wasLive = live();
+    const byMe = game.turn === me;
     addMove(m);
     result = game.result();
-    if (result) noteResult();
+    if (result) {
+      noteResult();
+      say(!result.winner ? 'none' : result.winner === me ? 'lose' : 'win');
+    } else if (!byMe && game.inCheck()) say('check', 0.8);
+    else if (!byMe && m.captured) say('take', 0.6);
+    else if (byMe && m.captured && m.captured.toLowerCase() !== 'p') say('ouch', 0.7);
     if (wasLive || result) view = boards.length - 1;
     sound(result ? 'end' : game.inCheck() ? 'check' : m.captured ? 'capture' : 'move');
     nextTurn();
+    if (byMe && link) sync();
   }
 
+  var thinking = 0; // changes whenever a pending bot move becomes stale
+  var notice = '';  // a problem worth telling the player about
   function nextTurn() {
     selected = -1;
     legal = result ? [] : game.moves();
     save();
     draw();
     clearTimeout(botTimer);
-    if (!result && foe && game.turn !== me && inGame()) {
-      botTimer = setTimeout(() => commit(Bot.pick(game, foe.rating)), 500 + Math.random() * 900);
+    thinking++;
+    if (!result && foe && !foe.online && game.turn !== me && inGame()) botMove(thinking);
+  }
+
+  async function botMove(id) {
+    const pause = 500 + Math.random() * 900;
+    const started = Date.now();
+    const power = foe.power || foe.rating;
+    let m = null;
+    if (power === 'max' || power > 1400) {
+      try {
+        const best = await Engine.move(uciMoves(), power, foe.time || (power === 'max' ? 1000 : 400));
+        if (id !== thinking) return;
+        m = game.find(best);
+      } catch {
+        if (id !== thinking) return;
+        notice = 'Stockfish could not load, so a weaker bot is filling in.';
+      }
+    }
+    botTimer = setTimeout(() => {
+      if (id === thinking) commit(m || Bot.pick(game, power === 'max' ? 1400 : power, Math.random, foe.style));
+    }, Math.max(0, pause - (Date.now() - started)));
+  }
+
+  /* ---------- Online games: the server holds the moves, this keeps up ---------- */
+  var link = null; // { id, state, timer, busy, again, failed }
+
+  function closeLink() {
+    if (link) clearTimeout(link.timer);
+    link = null;
+  }
+
+  function startOnline(g) {
+    newGame({ online: true, id: 'friend:' + g.id, name: g.foe.name, rating: g.foe.rating }, g.you, g.moves);
+    link = { id: g.id, state: g, timer: 0 };
+    drawStatus();
+    sync();
+  }
+
+  // `act` is an optional extra call to make first, such as resigning.
+  async function sync(act) {
+    const l = link;
+    if (!l) return;
+    if (l.busy) { l.again = act || l.again || 'game_get'; return; }
+    l.busy = true;
+    clearTimeout(l.timer);
+    const call = (fn, args) => Net.call(fn, { p_game: l.id, ...args });
+    try {
+      let s = await call(act || 'game_get');
+      if (l !== link) return;
+      const local = uciMoves();
+      if (s.moves.some((u, i) => i < local.length && u !== local[i])) { startOnline(s); return; } // played elsewhere too
+      while (s.moves.length > game.history.length) {
+        const m = result ? null : game.find(s.moves[game.history.length]);
+        if (!m) { s = await call('game_confirm', { p_ok: false }); break; }
+        commit(m);
+      }
+      if (l !== link) return;
+      if (s.status === 'active' && game.history.length > s.moves.length) {
+        const i = s.moves.length;
+        const end = i + 1 === game.history.length ? result : null;
+        s = await call('game_move', { p_ply: i, p_move: uciMoves()[i], p_over: !!end, p_winner: end ? end.winner : null, p_reason: end ? end.reason : null });
+      }
+      if (s.status === 'claimed' && s.claimed === 'them') {
+        s = await call('game_confirm', { p_ok: !!result && (result.winner || null) === s.winner });
+      }
+      if (l !== link) return;
+      l.state = s;
+      l.failed = false;
+      if ((s.status === 'done' || s.status === 'void') && !result) {
+        result = { winner: s.winner, reason: s.reason || 'your friend', void: s.status === 'void' };
+        sound('end');
+        nextTurn();
+      }
+    } catch (err) {
+      if (l !== link) return;
+      if (err.signedOut) { toMenu(); return; }
+      l.failed = true;
+    } finally {
+      l.busy = false;
+    }
+    if (l !== link) return;
+    drawStatus();
+    if (l.again) {
+      const next = l.again;
+      l.again = null;
+      sync(next);
+    } else if (!['done', 'void', 'claimed'].includes(l.state.status)) {
+      l.timer = setTimeout(sync, document.hidden ? 5000 : l.failed ? 3000 : 1500);
     }
   }
 
   // Take back to the player's previous decision, bot reply included.
   function undo() {
     clearTimeout(botTimer);
+    thinking++;
     cancelInput();
     do {
       game.undo();
@@ -386,19 +486,31 @@
     nextTurn();
   }
 
-  let resignTimer = 0;
-  function disarmResign() {
-    clearTimeout(resignTimer);
-    $('resign').textContent = 'Resign';
+  // Buttons that end the game ask once more before they act.
+  function askTwice(button, act) {
+    let timer = 0;
+    button.addEventListener('click', () => {
+      if (button.textContent === 'Sure?') {
+        clearTimeout(timer);
+        act();
+        return;
+      }
+      const label = button.textContent;
+      button.textContent = 'Sure?';
+      timer = setTimeout(() => { if (button.textContent === 'Sure?') button.textContent = label; }, 3000);
+    });
   }
-  $('resign').addEventListener('click', () => {
-    if ($('resign').textContent === 'Resign') {
-      $('resign').textContent = 'Confirm?';
-      resignTimer = setTimeout(disarmResign, 3000);
-      return;
-    }
+  askTwice($('resign'), () => {
+    if (link) { sync('game_resign'); drawStatus(); return; }
     result = { winner: other(turnOwner()), reason: 'resignation' };
     noteResult();
+    say('win');
+    sound('end');
+    nextTurn();
+  });
+  askTwice($('draw'), () => {
+    if (link) { sync('game_draw'); drawStatus(); return; }
+    result = { winner: null, reason: 'agreement' };
     sound('end');
     nextTurn();
   });
@@ -510,91 +622,131 @@
   /* ---------- Screens ---------- */
   function go(screen) {
     app.dataset.screen = screen;
-    for (const s of ['menu', 'setup', 'settings', 'game']) $('screen-' + s).hidden = s !== screen;
-    if (screen === 'menu') drawMenu();
-    if (screen === 'setup') drawSetup();
-    clearTimeout(demo.timer);
-    if (screen !== 'game') {
-      drawBoard();
-      demo.timer = setTimeout(demoStep, 700);
-    }
+    for (const s of ['menu', 'bots', 'friends', 'settings', 'game']) $('screen-' + s).hidden = s !== screen;
+    if (screen === 'menu') $('continue').hidden = !saved;
+    if (screen === 'bots') drawBots();
+    if (screen === 'settings') drawBoard();
+    Friends.shown(screen);
     scrollTo(0, 0);
-  }
-
-  // The unfinished game, whether it is in memory or left from another visit.
-  const botByRating = (r) => (r === null ? null : ROSTER.find((b) => b.rating === r) || ROSTER[1]);
-
-  function drawMenu() {
-    const saved = store.get('game') || (playing && !result && game.history.length
-      ? { bot: foe ? foe.rating : null, moves: game.history } : null);
-    $('continue').hidden = !saved;
-    if (saved) {
-      const bot = botByRating(saved.bot === undefined ? 500 : saved.bot);
-      $('continue-info').textContent = `${bot ? 'Against ' + bot.name : 'Two players'}, move ${Math.floor(saved.moves.length / 2) + 1}`;
-      $('continue-avatar').innerHTML = pieceSVG(bot ? bot.piece.toUpperCase() : 'K');
-    }
-    $('continue').classList.toggle('main', !!saved);
-    $('play').classList.toggle('main', !saved);
-    const won = ROSTER.filter(beaten).length;
-    $('play-info').textContent = `${ROSTER.length} opponents, ${ROSTER[0].rating} to ${ROSTER[ROSTER.length - 1].rating}`;
-    $('ladder-title').textContent = won === ROSTER.length ? 'You have beaten every bot'
-      : won ? `${won} of ${ROSTER.length} bots beaten. Next: ${nextBot().name}` : 'Can you beat all five?';
-    $('ladder').textContent = '';
-    for (const bot of ROSTER) {
-      const b = document.createElement('button');
-      b.className = beaten(bot) ? 'beaten' : '';
-      b.innerHTML = `${avatar(bot)}<span>${bot.rating}</span>`;
-      b.setAttribute('aria-label', `${bot.name}, ${bot.rating}${beaten(bot) ? ', beaten' : ''}`);
-      b.addEventListener('click', () => { chosen = bot; go('setup'); });
-      $('ladder').append(b);
-    }
-  }
-
-  let chosen = null;
-  function drawSetup() {
-    chosen = chosen || nextBot();
-    $('bots').textContent = '';
-    for (const bot of ROSTER) {
-      const r = record[bot.rating];
-      const label = document.createElement('label');
-      label.innerHTML = `<input type="radio" name="bot" value="${bot.rating}">
-        <span class="bot">${avatar(bot)}<span><strong>${bot.name}</strong> <span class="rating">${bot.rating}</span>
-        <small>${bot.about}</small></span>${r ? `<small class="score">${r.w} won<br>${r.l} lost</small>` : ''}</span>`;
-      const input = label.querySelector('input');
-      input.checked = bot === chosen;
-      input.addEventListener('change', () => { chosen = bot; });
-      $('bots').append(label);
-    }
   }
 
   function toMenu() {
     clearTimeout(botTimer);
+    thinking++;
     cancelInput();
-    chosen = null;
-    go('menu');
+    const wasOnline = !!link;
+    if (wasOnline) {
+      closeLink();
+      playing = false;
+    }
+    go(wasOnline ? 'friends' : 'menu');
+  }
+
+  /* ---------- Choosing a bot ---------- */
+  let chosen = findBot(store.get('chosen')) || CHARACTERS[1];
+  const custom = { power: 1500, time: 400, ...store.get('stockfish') };
+
+  function drawBots() {
+    const card = (bot) => `<label class="${beaten(bot) ? 'beaten' : ''}"><input type="radio" name="bot" value="${bot.id}"${bot === chosen ? ' checked' : ''}>
+      <span class="card">${avatar(bot)}<strong>${bot.name}</strong><span class="rating">${bot.custom ? 'Any level' : bot.rating}</span></span></label>`;
+    $('bots-characters').innerHTML = CHARACTERS.map(card).join('');
+    $('bots-creators').innerHTML = CREATORS.map(card).join('');
+    $('bots-stockfish').innerHTML = card(STOCKFISH);
+    $('screen-bots').querySelectorAll('[name=bot]').forEach((el) => el.addEventListener('change', () => {
+      chosen = findBot(el.value);
+      store.set('chosen', chosen.id);
+      drawChosen();
+    }));
+    drawChosen();
+    freshRatings();
+  }
+
+  function drawChosen() {
+    const r = record[chosen.id];
+    $('pick-face').innerHTML = portrait(chosen);
+    $('pick-name').textContent = chosen.name;
+    $('pick-rating').textContent = chosen.custom ? '' : chosen.rating;
+    $('pick-about').textContent = chosen.about;
+    $('pick-record').textContent = r ? `You: ${r.w} won, ${r.l} lost, ${r.d} drawn` : '';
+    $('pick-custom').hidden = !chosen.custom;
+    drawPower();
+  }
+
+  // The slider runs over Stockfish's own range, plus one last step: no limit.
+  const power = $('power');
+  const STEP = 10;
+  power.min = Engine.MIN;
+  power.max = Engine.MAX + STEP;
+  power.step = STEP;
+  power.value = custom.power === 'max' ? power.max : custom.power;
+  function drawPower() {
+    const full = Number(power.value) > Engine.MAX;
+    $('power-value').textContent = full ? 'Full power' : power.value;
+    power.setAttribute('aria-valuetext', $('power-value').textContent);
+    custom.power = full ? 'max' : Number(power.value);
+  }
+  power.addEventListener('input', () => { drawPower(); store.set('stockfish', custom); });
+  document.querySelectorAll('[name=time]').forEach((el) => {
+    el.checked = Number(el.value) === custom.time;
+    el.addEventListener('change', () => { custom.time = Number(el.value); store.set('stockfish', custom); });
+  });
+  const stockfishAt = (level, time) => ({ ...STOCKFISH, power: level, time, rating: level === 'max' ? 'Full power' : level });
+
+  // Ask chess.com for each creator's current blitz rating, at most once a day.
+  async function freshRatings() {
+    const cache = store.get('ratings') || { at: 0, list: {} };
+    const apply = () => CREATORS.forEach((c) => { if (Number.isInteger(cache.list[c.id])) c.rating = cache.list[c.id]; });
+    apply();
+    if (Date.now() - cache.at < 864e5) return;
+    cache.at = Date.now();
+    store.set('ratings', cache);
+    for (const c of CREATORS) { // one at a time, as chess.com asks
+      try {
+        const res = await fetch(`https://api.chess.com/pub/player/${c.id}/stats`);
+        const now = (await res.json()).chess_blitz?.last?.rating;
+        if (Number.isInteger(now)) cache.list[c.id] = now;
+      } catch { /* keep the saved number */ }
+    }
+    store.set('ratings', cache);
+    apply();
+    for (const c of CREATORS) {
+      const el = document.querySelector(`[name=bot][value="${c.id}"] + .card .rating`);
+      if (el) el.textContent = c.rating;
+    }
+    if (CREATORS.includes(chosen)) $('pick-rating').textContent = chosen.rating;
   }
 
   document.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', toMenu));
-  $('play').addEventListener('click', () => go('setup'));
+  $('play').addEventListener('click', () => go('bots'));
+  $('open-friends').addEventListener('click', () => go('friends'));
   $('two').addEventListener('click', () => newGame(null, 'w'));
-  $('open-settings').addEventListener('click', () => go('settings'));
-  $('continue').addEventListener('click', () => {
-    if (playing && !result && game.history.length) {
-      go('game');
-      view = boards.length - 1;
-      nextTurn();
-      return;
+  $('open-settings').addEventListener('click', () => {
+    if (!playing || result) { // show a fresh board as the preview
+      playing = false;
+      result = null;
+      game = new Chess();
+      boards = [game.board.slice()];
+      sans = [];
+      view = 0;
+      flipped = false;
     }
-    const saved = store.get('game');
-    newGame(botByRating(saved.bot === undefined ? 500 : saved.bot), saved.me, saved.moves);
+    go('settings');
+  });
+  $('continue').addEventListener('click', () => {
+    const id = saved.bot === undefined ? 'milo' : OLD_IDS[saved.bot] || saved.bot;
+    const bot = id === 'stockfish' ? stockfishAt(saved.power, saved.time) : id === null ? null : findBot(id) || CHARACTERS[1];
+    newGame(bot, saved.me, saved.moves);
   });
   $('start').addEventListener('click', () => {
     const c = document.querySelector('[name=color]:checked').value;
-    newGame(chosen, c === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : c);
+    newGame(chosen.custom ? stockfishAt(custom.power, custom.time) : chosen, c === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : c);
   });
   // A rematch swaps colors, as over a real board.
-  $('rematch').addEventListener('click', () => newGame(foe, foe ? other(me) : 'w'));
-  $('next').addEventListener('click', () => newGame(ROSTER[ROSTER.indexOf(foe) + 1], me));
+  $('rematch').addEventListener('click', () => {
+    if (foe && foe.online) { Friends.challenge(foe.name); toMenu(); return; }
+    newGame(foe, foe ? other(me) : 'w');
+  });
+  $('next').addEventListener('click', () => newGame(nextUp(foe), me));
   $('undo').addEventListener('click', undo);
   $('flip').addEventListener('click', () => {
     cancelInput();
@@ -612,8 +764,9 @@
     else if (ev.key === 'Escape') { cancelInput(); drawMarks(); }
   });
 
-  $('play-avatar').innerHTML = pieceSVG('N');
-  $('two-avatar').innerHTML = pieceSVG('K') + pieceSVG('k');
+  self.Game = { startOnline, inGame, bots: () => record, keepBots: () => store.set('record', record) };
   applySettings();
+  drawSquares();
+  Friends.start();
   go('menu');
 })();
