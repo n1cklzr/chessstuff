@@ -25,11 +25,15 @@
   if (!token) account = null;
   const listeners = [];
   const changed = () => listeners.forEach((fn) => fn());
+  const ears = [];
+  const tell = (kind, detail) => ears.forEach((fn) => fn(kind, detail)); // news worth a notification
   const games = new Map();   // running games by id
   const ended = new Set();   // games we saw finish: Lichess can list them a little longer
   const invites = new Map(); // challenges sent to us
+  const sent = new Map();    // daily challenges of ours, waiting for an answer
   let seeking = null;        // { text, stop } while looking for a game
   let expect = null;         // id of a game we are about to join
+  let making = 0;            // games being set up against the computer
   let table = null;          // the game on the board
 
   /* ---------- Requests ---------- */
@@ -122,6 +126,7 @@
     account = null;
     games.clear();
     invites.clear();
+    sent.clear();
     if (seeking) seeking.stop();
     if (stream) stream.abort();
     changed();
@@ -149,6 +154,7 @@
   // one listens. A tab that is about to play takes the stream over.
   let stream = null;
   let waiting = false;
+  let since = 0; // when the stream opened: Lichess first lists what we already have
   async function listen(take = false) {
     if (!token || stream || (waiting && !take)) return;
     if (!navigator.locks) { hold(); return; }
@@ -168,6 +174,7 @@
     while (token && !mine.signal.aborted) {
       try {
         const began = Date.now();
+        since = began;
         const res = await ask('/api/stream/event', { signal: mine.signal });
         await read(res, (ev) => { if (!mine.signal.aborted) heard(ev); });
         pause = Date.now() - began > 30000 ? 2000 : Math.min(60000, pause * 2);
@@ -183,13 +190,18 @@
   function heard(ev) {
     if (ev.type === 'gameStart') {
       const g = ev.game;
-      if (ended.has(g.gameId)) return;
-      games.set(g.gameId, g);
-      if (seeking || expect === g.gameId) {
+      const id = g.gameId;
+      if (ended.has(id)) return;
+      const known = games.has(id);
+      games.set(id, g);
+      if (expect === id || awaited(g)) {
+        const how = expect === id ? 'joined' : seeking.kind === 'challenge' ? 'accepted' : 'found';
         if (seeking) seeking.stop();
         expect = null;
-        openGame(g.gameId);
-      }
+        openGame(id);
+        tell('game', { g, how });
+      } else if (!known && !(table && table.id === id) && !making && !(seeking && seeking.old && seeking.old.has(id)) && (sent.has(id) || Date.now() - since > 4000)) tell('started', { g });
+      sent.delete(id);
     } else if (ev.type === 'gameFinish') {
       const g = ev.game;
       ended.add(g.gameId);
@@ -199,13 +211,33 @@
     } else if (ev.type === 'challenge') {
       const c = ev.challenge;
       const toMe = c.direction ? c.direction === 'in' : account && c.challenger && c.challenger.id !== account.id;
-      if (toMe && c.variant.key === 'standard') invites.set(c.id, c);
-    } else if (ev.type === 'challengeCanceled') invites.delete(ev.challenge.id);
-    else if (ev.type === 'challengeDeclined') {
+      if (toMe) {
+        const again = invites.has(c.id);
+        // Lichess says whether a board like ours may play it.
+        invites.set(c.id, { ...c, here: ['standard', 'fromPosition'].includes(c.variant.key) && !(ev.compat && ev.compat.board === false) });
+        if (!again) tell('challenge', { c: invites.get(c.id) });
+      } else if (c.timeControl && c.timeControl.type !== 'clock') sent.set(c.id, c);
+    } else if (ev.type === 'challengeCanceled') {
+      const c = invites.get(ev.challenge.id);
       invites.delete(ev.challenge.id);
-      if (seeking) { seeking.stop(); toast(ev.challenge.declineReason || 'They turned down the challenge.'); }
+      sent.delete(ev.challenge.id);
+      if (c) tell('missed', { c });
+    } else if (ev.type === 'challengeDeclined') {
+      const c = ev.challenge;
+      const mine = sent.has(c.id) || (seeking && seeking.kind === 'challenge');
+      invites.delete(c.id);
+      sent.delete(c.id);
+      if (seeking && seeking.kind === 'challenge') seeking.stop();
+      if (mine) tell('declined', { name: c.destUser?.name || 'Your opponent', why: c.declineReason });
     }
     changed();
+  }
+  // Is this the game we are looking for? Lichess also lists every other game we
+  // have running, and those must not jump onto the board.
+  function awaited(g) {
+    if (!seeking || !seeking.old || seeking.old.has(g.gameId)) return false;
+    if (seeking.kind === 'challenge') return seeking.id === g.gameId || (g.opponent?.username || '').toLowerCase() === seeking.name.toLowerCase();
+    return !g.source || g.source === 'lobby' || g.source === 'pool';
   }
 
   /* ---------- Finding a game ---------- */
@@ -218,15 +250,18 @@
     changed();
     try {
       await ready();
+      const old = new Set((await running()).map((g) => g.gameId));
       if (seeking !== mine) return;
+      mine.old = old;
       const res = await ask(path, { method: 'POST', form, signal: ctrl.signal });
       let answer = null;
-      await read(res, (l) => { if (l.done) answer = l.done; });
+      await read(res, (l) => { if (l.done) answer = l.done; const c = l.challenge || l; if (c.id) mine.id = c.id; });
       // The stream closes when someone joins; the event stream then starts it.
       await wait(4000);
       if (seeking !== mine) return;
       mine.stop();
-      toast(answer === 'declined' ? 'They turned down the challenge.' : 'Nobody joined this time. Try again.');
+      if (answer === 'declined') tell('declined', { name: info.name });
+      else tell('nobody', { name: info.name });
     } catch (err) {
       if (seeking === mine) mine.stop();
       if (err.name !== 'AbortError') toast(err.message);
@@ -265,8 +300,11 @@
   }
   async function computer(level, tc, color = 'random') {
     await ready();
-    const g = await (await ask('/api/challenge/ai', { method: 'POST', form: { level, ...clockForm(tc), color } })).json();
-    openGame(g.id);
+    making++;
+    try {
+      const g = await (await ask('/api/challenge/ai', { method: 'POST', form: { level, ...clockForm(tc), color } })).json();
+      openGame(g.id);
+    } finally { making--; }
   }
   // A link anyone can open, with or without an account. We take our seat first.
   async function openLink(tc, { color = 'random' } = {}) {
@@ -446,24 +484,39 @@
     HOST, login, logout, finishLogin, refresh, listen, seek, challenge, computer, openLink, open: openGame, remote, running, busy,
     user, following, status, follow: setFollow, gamesOf, puzzles, dailyPuzzle, channels, watch, canSeek, canChallenge, speed,
     onChange: (fn) => listeners.push(fn),
+    onNews: (fn) => ears.push(fn),
     signedIn: () => !!token,
     can: (scope) => (store.get('scopes') || 'board:play').split(' ').includes(scope),
     account: () => account,
     games: () => [...games.values()].filter((g) => !g.compat || g.compat.board),
     invites: () => [...invites.values()],
+    sent: () => [...sent.values()],
     seeking: () => seeking,
     current: () => (table && !table.over ? table.id : null),
     async accept(id) {
+      const b = await busy();
+      if (b) throw new Error(`Finish your game against ${b.name} first.`);
       await ready();
       expect = id;
-      await ask(`/api/challenge/${id}/accept`, { method: 'POST' });
+      try {
+        await ask(`/api/challenge/${id}/accept`, { method: 'POST' });
+      } catch (err) {
+        expect = null;
+        if (err.missing) { invites.delete(id); changed(); throw new Error('That challenge is no longer open.'); }
+        throw err;
+      }
       invites.delete(id);
       changed();
     },
     async decline(id) {
-      await ask(`/api/challenge/${id}/decline`, { method: 'POST' });
       invites.delete(id);
       changed();
+      await ask(`/api/challenge/${id}/decline`, { method: 'POST' }).catch((err) => { if (!err.missing) throw err; });
+    },
+    async cancel(id) {
+      sent.delete(id);
+      changed();
+      await ask(`/api/challenge/${id}/cancel`, { method: 'POST' }).catch((err) => { if (!err.missing) throw err; });
     },
   };
 })(self);

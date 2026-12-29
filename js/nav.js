@@ -3,6 +3,7 @@
 (function (root) {
   const pages = {};
   let current = null; // { name, arg, page }
+  const watchers = [];
 
   function parse() {
     const path = decodeURIComponent(location.hash.slice(1)) || 'home';
@@ -23,9 +24,10 @@
     main.dataset.layout = page.layout;
     main.dataset.phone = page.phone || 'panel';
     main.dataset.page = name.split('/')[0];
+    document.body.dataset.focus = page.layout === 'board' && page.phone === 'board'; // phones give the board the whole screen
     document.title = page.title ? `${page.title} - Chess Fun` : 'Chess Fun';
     for (const a of document.querySelectorAll('[data-tab]')) {
-      if (a.dataset.tab === page.tab) a.setAttribute('aria-current', 'page');
+      if (a.dataset.tab === page.tab || (a.dataset.tab === 'more' && ['analysis', 'watch', 'friends', 'profile', 'more'].includes(page.tab))) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
     }
     if (page.layout === 'board') {
@@ -40,7 +42,7 @@
     el.textContent = '';
     window.scrollTo(0, 0);
     page.enter(el, arg);
-    $('resume').hidden = name === 'game' || !Game.live();
+    watchers.forEach((fn) => fn());
   }
 
   root.Nav = {
@@ -55,6 +57,7 @@
     // Draw the current page again from scratch.
     again() { const c = current; current = null; if (c && c.page.leave) c.page.leave(); show(); },
     at: () => current && current.name,
+    onShow: (fn) => watchers.push(fn),
     start() { window.addEventListener('hashchange', show); show(); },
   };
 })(self);

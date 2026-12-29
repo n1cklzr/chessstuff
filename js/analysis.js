@@ -336,7 +336,7 @@
       chip = UI.scoreChip(node.score);
       buttons = '<button class="btn green" data-do="main">Back to game</button>';
     }
-    UI.put(box, `<div class="say">${Coaches.avatar()}<div class="bubble" role="status">${label ? UI.badge(label) : ''}${chip}<p>${text}</p></div></div><div class="row-btns">${buttons}</div>`);
+    UI.put(box, `<div class="say">${Coaches.avatar()}<div class="bubble" role="status">${label ? UI.badge(label) : ''}${chip}<p>${text}</p></div></div><div class="row-btns">${node.parent && !retry ? `<button class="icon phone-only" data-do="prev" aria-label="Previous move">${icon('prev')}</button>` : ''}${buttons}</div>`);
   }
   // What the coach says about every move, worked out for the whole game at
   // once so that nothing is said twice in a row.

@@ -8,19 +8,23 @@
     layout: 'page', title: '',
     enter(el) {
       const you = UI.me();
-      const list = UI.recent().slice(0, 8);
+      const list = UI.recent().slice(0, 6);
       const bot = findBot((store.get('play') || {}).bot) || findBot('martin');
       const last = list[0];
       const tile = (href, art, title, text) => `<a class="tile" href="#${href}">${art}<span><b>${title}</b><i>${text}</i></span></a>`;
-      el.innerHTML = `<header class="hello"><span class="avatar">${UI.face(you)}</span><h1>${you.guest ? 'Play chess' : escapeHTML(you.name)}</h1>${you.guest ? '<button class="btn" data-login>Log in with Lichess</button>' : ''}<button class="icon phone-only" data-settings aria-label="Settings">${icon('settings')}</button></header>
-        <div class="home-grid"><div class="tiles">${tile('play/online', icon3('bolt'), 'Play Online', 'Real people on Lichess')}${tile('play/bots', `<span class="avatar">${portrait(bot)}</span>`, 'Play Bots', `${BOT_GROUPS.reduce((n, g) => n + g.bots.length, 0)} opponents`)}${tile('play/coach', icon3('coach'), 'Play Coach', 'Tips on every move')}${tile('play/friend', icon3('handshake'), 'Play a Friend', 'By name or by link')}</div>
-        <a class="card" href="#puzzles/daily" id="h-daily"><h2>${icon3('puzzle')}Daily Puzzle</h2>${UI.mini()}</a>
-        <a class="card" href="#review" id="h-review"><h2>${icon3('review')}${last ? 'Review Last Game' : 'Game Review'}</h2>${UI.mini(last ? UI.finalFEN(last.moves, last.fen) : undefined, { flip: last && last.me === 'b' })}</a></div>
-        <section class="block"><h2 class="line">Completed Games${list.length ? '<a class="see-all" href="#review">See all</a>' : ''}</h2>${list.length ? `<div id="h-games">${UI.gameRows(list)}</div>` : UI.empty('board', 'No games yet', 'Your finished games show up here, ready to review.', '<a class="btn green" href="#play/bots">Play a bot</a>')}</section>
-        <footer class="fine">Chess Fun is a fan project. It is not affiliated with Chess.com or Lichess. Online play, puzzles and TV by <a href="https://lichess.org" target="_blank" rel="noopener">lichess.org</a>. <button class="link" data-about>Credits</button></footer>`;
+      const card = (href, id, picture, title, text) => `<a class="card" href="#${href}" id="${id}">${picture}<span><b>${title}</b><i>${text}</i></span></a>`;
+      const lesson = Learn.next();
+      const [got, of] = Learn.count();
+      el.innerHTML = `<header class="hello"><span class="avatar">${UI.face(you)}</span><h1>${you.guest ? 'Play chess' : `Hi, ${escapeHTML(you.name)}`}</h1>${you.guest ? '<button class="btn" data-login>Log in with Lichess</button>' : ''}</header>
+        <div class="tiles">${tile('play/online', icon3('bolt'), 'Play Online', 'Real people')}${tile('play/bots', `<span class="avatar">${portrait(bot)}</span>`, 'Play Bots', `${BOT_GROUPS.reduce((n, g) => n + g.bots.length, 0)} opponents`)}${tile('play/coach', icon3('coach'), 'Play Coach', 'With live tips')}${tile('play/friend', icon3('handshake'), 'Play a Friend', 'By name or link')}</div>
+        <div class="today">${lesson ? card(`lesson/${lesson.id}`, 'h-learn', Learn.card(lesson), got ? 'Next Lesson' : 'Learn Chess', `${escapeHTML(lesson.name)}<br>${got} of ${of} done`) : ''}
+        ${card('puzzles/daily', 'h-daily', UI.mini(), 'Daily Puzzle', Puzzles.solvedToday() ? 'Solved. Come back tomorrow.' : 'A new one every day')}
+        ${last ? card('review', 'h-review', UI.mini(UI.finalFEN(last.moves, last.fen), { flip: last.me === 'b' }), 'Review Last Game', `${escapeHTML(last.white.name)} vs ${escapeHTML(last.black.name)}`) : ''}</div>
+        <section class="block"><h2 class="line">Recent games${list.length ? '<a class="see-all" href="#review">See all</a>' : ''}</h2>${list.length ? `<div id="h-games">${UI.gameRows(list)}</div>` : '<p class="soft">Your finished games show up here, ready to review.</p>'}</section>
+        <footer class="fine">Chess Fun is a fan project, not affiliated with Chess.com or Lichess. Online play, puzzles and TV by <a href="https://lichess.org" target="_blank" rel="noopener">lichess.org</a>. <button class="link" data-about>Credits</button></footer>`;
       if (list.length) UI.bindRows($('h-games'), list);
       if (last) $('h-review').onclick = (ev) => { ev.preventDefault(); Analysis.open(last, { review: true }); };
-      el.onclick = (ev) => { if (ev.target.closest('[data-about]')) credits(); if (ev.target.closest('[data-settings]')) Settings.open(); };
+      el.onclick = (ev) => { if (ev.target.closest('[data-about]')) credits(); };
       const cached = store.get('daily');
       const showDaily = (d) => { if (at('home') && $('h-daily')) $('h-daily').querySelector('.mini').outerHTML = UI.mini(d.fen, { flip: d.black, last: d.last }); };
       if (cached && cached.day === Puzzles.today()) showDaily(cached);
@@ -37,6 +41,17 @@
     UI.modal(`<h2>Credits</h2><p>Chess Fun is a fan project. It is not affiliated with Chess.com or Lichess. Bot names and ratings follow chess.com's bots. Portraits, pieces and sounds are our own.</p>
       <ul><li><a href="https://stockfishchess.org" target="_blank" rel="noopener">Stockfish</a> chess engine (<a href="vendor/stockfish/Copying.txt" target="_blank">GPL 3</a>)</li><li><a href="https://pictogrammers.com/library/mdi/" target="_blank" rel="noopener">Material Design Icons</a> (<a href="vendor/icons/LICENSE" target="_blank">Apache 2.0</a>)</li><li>Montserrat font (<a href="vendor/fonts/LICENSE" target="_blank">OFL</a>)</li><li>country-flag-icons (<a href="vendor/flags/LICENSE" target="_blank">MIT</a>)</li><li>Puzzles, TV, opening names and online play from <a href="https://lichess.org" target="_blank" rel="noopener">Lichess</a></li></ul>`);
   }
+
+  /* ---------- More: what the phone's bottom bar has no room for ---------- */
+  Nav.add('more', {
+    layout: 'page', tab: 'more', title: 'More',
+    enter(el) {
+      const link = (href, ic, title, text) => `<li><a href="#${href}">${icon3(ic)}<span><b>${title}</b><i>${text}</i></span>${icon('next', 'go')}</a></li>`;
+      el.innerHTML = `<header class="page-head"><h1>More</h1></header><ul class="menu">${link('review', 'review', 'Game Review', 'All your games')}${link('analysis', 'analysis', 'Analysis Board', 'Try any position')}${link('friends', 'friends', 'Friends', 'See who is online')}${link('watch', 'watch', 'Watch', 'Live games')}${link('profile', 'user', 'Profile', 'Ratings and stats')}
+        <li><button data-settings>${icon3('settings')}<span><b>Settings</b><i>Board, sounds, coach</i></span>${icon('next', 'go')}</button></li></ul><p class="fine"><button class="link" data-about>Credits</button></p>`;
+      el.onclick = (ev) => { if (ev.target.closest('[data-settings]')) Settings.open(); else if (ev.target.closest('[data-about]')) credits(); };
+    },
+  });
 
   /* ---------- Friends ---------- */
   let friends = null;
@@ -117,35 +132,19 @@
     const rec = Object.values(store.get('record') || {});
     const sum = (k) => rec.reduce((n, r) => n + (r[k] || 0), 0);
     const p = Puzzles.me();
-    return `<div class="stat-row">${[[sum('w'), 'Bot wins'], [sum('l'), 'Losses'], [sum('d'), 'Draws'], [sum('crowns'), 'Crowns'], [p.rating, 'Puzzle rating'], [Math.max(0, ...Object.values(p.rush)), 'Best rush']].map(([v, t]) => `<div><b>${v}</b><span>${t}</span></div>`).join('')}</div>`;
+    return `<div class="stat-row">${[[sum('w'), 'Bot wins'], [sum('l'), 'Losses'], [sum('d'), 'Draws'], [Learn.count()[0], 'Lessons'], [p.rating, 'Puzzle rating'], [Math.max(0, ...Object.values(p.rush)), 'Best rush']].map(([v, t]) => `<div><b>${v}</b><span>${t}</span></div>`).join('')}</div>`;
   }
   root.Social = { chessComGames };
   Nav.add('profile', {
-    layout: 'page', title: 'Profile',
+    layout: 'page', tab: 'profile', title: 'Profile',
     async enter(el, arg) {
       const mine = Lichess.account();
       const own = !arg || (mine && arg.toLowerCase() === mine.id);
       const name = arg || (mine && mine.name);
-      const com = store.get('chesscom') || '';
       el.innerHTML = `<div id="p-top">${name ? UI.spinner('Loading profile') : `<section class="block">${Play.loginBox('Log in to see your Lichess ratings and games.')}</section>`}</div>
-        ${own ? `<section class="block"><h2>On this device</h2>${localStats()}</section>` : ''}
-        ${name ? '<section class="block"><h2>Lichess games</h2><div id="p-games"></div></section>' : ''}
-        ${own ? `<section class="block"><h2>Chess.com games</h2><form class="line" id="p-com"><label class="search">${icon('search')}<input name="com" value="${escapeHTML(com)}" placeholder="Chess.com username" aria-label="Chess.com username" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="40"></label><button class="btn green">Load</button></form><div id="p-com-games"><p class="soft">Load your recent chess.com games to review them here. Games there cannot be played from this site.</p></div></section>
-        <section class="block"><h2>Games played here</h2><div id="p-local"></div></section>` : ''}`;
-      if (own) {
-        const list = UI.recent();
-        $('p-local').innerHTML = list.length ? UI.gameRows(list) : '<p class="soft">No games yet.</p>';
-        UI.bindRows($('p-local'), list);
-      }
-      el.onsubmit = (ev) => {
-        ev.preventDefault();
-        const who = ev.target.elements.com.value.trim();
-        if (!who) return;
-        store.set('chesscom', who);
-        loadGames($('p-com-games'), () => chessComGames(who));
-      };
+        ${own ? `<section class="block"><h2>On this device</h2>${localStats()}<a class="btn" href="#review">${icon('review')}All my games</a></section>` : '<section class="block"><h2>Lichess games</h2><div id="p-games"></div></section>'}`;
       if (!name) return;
-      loadGames($('p-games'), () => Lichess.gamesOf(name));
+      if (!own) loadGames($('p-games'), () => Lichess.gamesOf(name));
       try {
         const u = own && mine ? (await Lichess.refresh().catch(() => mine)) || mine : await Lichess.user(name);
         if (!$('p-top')) return;

@@ -57,7 +57,7 @@
       const now = CHANNELS.some(([id]) => id === arg) ? arg : 'best';
       Play.idle();
       UI.rows(null, null, null);
-      el.innerHTML = `${Play.head('Watch', 'watch')}<div class="channels">${CHANNELS.map(([id, t, ic]) => `<a href="#watch/${id}" ${id === now ? 'aria-current="true"' : ''} data-channel="${id}">${icon(ic)}<span><b>${t}</b><i></i></span></a>`).join('')}</div><div class="pbody"><p class="soft" id="w-note" role="status">Finding the game</p></div>
+      el.innerHTML = `${Play.head('Watch', 'watch', 'more')}<div class="channels">${CHANNELS.map(([id, t, ic]) => `<a href="#watch/${id}" ${id === now ? 'aria-current="true"' : ''} data-channel="${id}">${icon(ic)}<span><b>${t}</b><i></i></span></a>`).join('')}</div><div class="pbody"><p class="soft" id="w-note" role="status">Finding the game</p></div>
         <footer><a class="btn wide" id="w-open" target="_blank" rel="noopener" hidden>${icon('link')}Open on Lichess</a></footer>`;
       tune(now);
       timer = setInterval(tick, 100);

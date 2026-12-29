@@ -55,7 +55,6 @@
   function drawOnline(el) {
     const a = Lichess.signedIn();
     const seeking = Lichess.seeking();
-    const invites = Lichess.invites();
     const games = Lichess.games();
     const tc = parseTc(pref.tc);
     const direct = Lichess.canSeek(tc);
@@ -71,9 +70,8 @@
         <label class="toggle">Rated<input type="checkbox" name="rated" ${pref.rated ? 'checked' : ''}></label>${pref.rated ? '' : colorPicker(pref.color)}
         <a class="btn wide" href="#play/friend">${icon('handshake')}Play a Friend</a>`;
     }
-    const cards = invites.map((c) => `<li><span class="avatar">${UI.face({ name: c.challenger.name })}</span><span><b>${escapeHTML(c.challenger.name)}</b> (${c.challenger.rating || '?'})<br><i>${escapeHTML(c.timeControl.show || (c.timeControl.daysPerTurn ? c.timeControl.daysPerTurn + ' days a move' : 'No clock'))}, ${c.rated ? 'rated' : 'casual'}</i></span><button class="btn small green" data-accept="${escapeHTML(c.id)}">Accept</button><button class="btn small" data-decline="${escapeHTML(c.id)}">Decline</button></li>`).join('');
     const running = games.map((g) => `<li><a href="#" data-open="${escapeHTML(g.gameId)}">${UI.mini(g.fen && g.fen.split(' ').length > 1 ? g.fen : g.fen ? g.fen + ' w - - 0 1' : undefined, { flip: g.color === 'black', last: g.lastMove })}<span><b>${escapeHTML(g.opponent?.username || 'Opponent')}</b> ${g.opponent?.rating ? `(${g.opponent.rating})` : ''}<br><i>${g.isMyTurn ? 'Your move' : 'Their move'}</i></span></a></li>`).join('');
-    UI.put(el, `${head('Play Online', 'bolt', 'play')}<div class="pbody">${cards ? `<h3>Challenges</h3><ul class="cards">${cards}</ul>` : ''}${main}${running ? `<h3>Your games</h3><ul class="cards">${running}</ul>` : ''}
+    UI.put(el, `${head('Play Online', 'bolt', 'play')}<div class="pbody">${main}${running ? `<h3>Your games</h3><ul class="cards">${running}</ul>` : ''}
       <p class="fine">Fair play: bots with help, analysis and reviews are locked while a clock game is running. Lichess bans accounts for engine use.</p></div>`);
     drawSeekTime();
   }
@@ -96,16 +94,14 @@
         if (name === 'tc' || name === 'rated') drawOnline(el);
       };
       el.onclick = (ev) => {
-        const b = ev.target.closest('[data-do],[data-accept],[data-decline],[data-open]');
+        const b = ev.target.closest('[data-do],[data-open]');
         if (!b) return;
         const d = b.dataset;
         const tc = parseTc(pref.tc);
-        if (d.accept) report(Lichess.accept(d.accept));
-        else if (d.decline) report(Lichess.decline(d.decline));
-        else if (d.open) { ev.preventDefault(); Lichess.open(d.open); }
+        if (d.open) { ev.preventDefault(); Lichess.open(d.open); }
         else if (d.do === 'stop') Lichess.seeking()?.stop();
         else if (d.do === 'outside') window.open(`${Lichess.HOST}/#pool/${tc.min}+${tc.inc}`, '_blank', 'noopener');
-        else if (d.do === 'seek') report(Lichess.seek(tc, { rated: pref.rated, color: pref.rated ? 'random' : pref.color }).then((r) => { if (r === 'listed') toast('Your game is listed. It appears here when someone joins.'); }));
+        else if (d.do === 'seek') report(Lichess.seek(tc, { rated: pref.rated, color: pref.rated ? 'random' : pref.color }).then((r) => { if (r === 'listed') toast('Your game is listed. The bell tells you when someone joins.'); }));
       };
     },
     leave() { clearInterval(ticker); },
@@ -138,7 +134,7 @@
         const tc = parseTc(pref.friendTc);
         const sent = Lichess.challenge(who, tc, { rated: pref.friendRated, color: color() });
         if (!tc.days) Nav.go('play/online');
-        report(sent.then((r) => { if (r === 'sent') toast(`Challenge sent to ${who}.`); }));
+        report(sent.then((r) => { if (r === 'sent') toast(`Challenge sent to ${who}. The bell tells you when they answer.`); }));
       };
       el.onclick = async (ev) => {
         const b = ev.target.closest('[data-do]');
@@ -292,5 +288,5 @@
     } catch { /* offline or refused */ } finally { asking = false; }
   }
 
-  root.Play = { head, idle, loginBox, report, START };
+  root.Play = { head, idle, loginBox, report, START, ALL_HELP };
 })(self);

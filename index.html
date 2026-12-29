@@ -12,16 +12,24 @@
 </head>
 <body>
 <div class="turn" role="alert"><i></i><b>Turn your device upright</b><span>Chess Fun only works in portrait.</span></div>
+<header class="top">
+  <a class="brand" href="#home" aria-label="Chess Fun home"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6a13 13 0 0 1 8 23.3c5 2 8 5.2 8 9.7h-7c.8 6 3 10 8 13 2.5 1.5 3 4 3 7H12c0-3 .5-5.5 3-7 5-3 7.2-7 8-13h-7c0-4.5 3-7.7 8-9.7A13 13 0 0 1 32 6z" fill="#81b64c"/><g fill="#21201d"><circle cx="27" cy="18" r="1.9"/><circle cx="37" cy="18" r="1.9"/></g><path d="M27 23c3 3 7 3 10 0" fill="none" stroke="#21201d" stroke-width="2.2" stroke-linecap="round"/></svg><span>Chess Fun</span></a>
+  <button class="icon bell" data-bell data-icon="bell" aria-label="Notifications"><b class="count bell-count" hidden></b></button>
+  <div id="top-who"></div>
+</header>
 <header class="side">
   <a class="brand" href="#home" aria-label="Chess Fun home"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6a13 13 0 0 1 8 23.3c5 2 8 5.2 8 9.7h-7c.8 6 3 10 8 13 2.5 1.5 3 4 3 7H12c0-3 .5-5.5 3-7 5-3 7.2-7 8-13h-7c0-4.5 3-7.7 8-9.7A13 13 0 0 1 32 6z" fill="#81b64c"/><g fill="#21201d"><circle cx="27" cy="18" r="1.9"/><circle cx="37" cy="18" r="1.9"/></g><path d="M27 23c3 3 7 3 10 0" fill="none" stroke="#21201d" stroke-width="2.2" stroke-linecap="round"/></svg><span>Chess Fun</span></a>
   <nav aria-label="Main" id="nav">
-    <div class="item"><a href="#play" data-tab="play" data-icon3="play"><span>Play</span><b class="count" id="play-count" hidden></b></a><div class="fly"><a href="#play/online" data-icon3="bolt"><span>Play Online</span></a><a href="#play/bots" data-icon3="bot"><span>Play Bots</span></a><a href="#play/coach" data-icon3="coach"><span>Play Coach</span></a><a href="#play/friend" data-icon3="handshake"><span>Play a Friend</span></a><a href="#play/pass" data-icon3="board"><span>Pass &amp; Play</span></a></div></div>
+    <div class="item"><a href="#play" data-tab="play" data-icon3="play"><span>Play</span></a><div class="fly"><a href="#play/online" data-icon3="bolt"><span>Play Online</span></a><a href="#play/bots" data-icon3="bot"><span>Play Bots</span></a><a href="#play/coach" data-icon3="coach"><span>Play Coach</span></a><a href="#play/friend" data-icon3="handshake"><span>Play a Friend</span></a><a href="#play/pass" data-icon3="board"><span>Pass &amp; Play</span></a></div></div>
     <div class="item"><a href="#puzzles" data-tab="puzzles" data-icon3="puzzle"><span>Puzzles</span></a><div class="fly"><a href="#puzzles/rated" data-icon3="puzzle"><span>Solve Puzzles</span></a><a href="#puzzles/rush" data-icon3="bolt"><span>Puzzle Rush</span></a><a href="#puzzles/daily" data-icon3="calendar"><span>Daily Puzzle</span></a></div></div>
-    <div class="item"><a href="#review" data-tab="analysis" data-icon3="review"><span>Review</span></a><div class="fly"><a href="#review" data-icon3="trophy"><span>My Games</span></a><a href="#analysis" data-icon3="analysis"><span>Analysis Board</span></a></div></div>
-    <div class="item"><a href="#watch" data-tab="watch" data-icon3="watch"><span>Watch</span></a><div class="fly"><a href="#watch/best" data-icon3="crown"><span>Top Rated</span></a><a href="#watch/bullet" data-icon3="bullet"><span>Bullet</span></a><a href="#watch/blitz" data-icon3="bolt"><span>Blitz</span></a><a href="#watch/rapid" data-icon3="clock"><span>Rapid</span></a></div></div>
-    <div class="item"><a href="#friends" data-tab="friends" data-icon3="friends"><span>Friends</span></a><div class="fly"><a href="#friends" data-icon3="friends"><span>My Friends</span></a><a href="#play/friend" data-icon3="handshake"><span>Challenge</span></a></div></div>
+    <div class="item"><a href="#learn" data-tab="learn" data-icon3="learn"><span>Learn</span></a></div>
+    <div class="item wide-only"><a href="#review" data-tab="analysis" data-icon3="review"><span>Review</span></a><div class="fly"><a href="#review" data-icon3="trophy"><span>My Games</span></a><a href="#analysis" data-icon3="analysis"><span>Analysis Board</span></a></div></div>
+    <div class="item wide-only"><a href="#watch" data-tab="watch" data-icon3="watch"><span>Watch</span></a><div class="fly"><a href="#watch/best" data-icon3="crown"><span>Top Rated</span></a><a href="#watch/bullet" data-icon3="bullet"><span>Bullet</span></a><a href="#watch/blitz" data-icon3="bolt"><span>Blitz</span></a><a href="#watch/rapid" data-icon3="clock"><span>Rapid</span></a></div></div>
+    <div class="item wide-only"><a href="#friends" data-tab="friends" data-icon3="friends"><span>Friends</span></a><div class="fly"><a href="#friends" data-icon3="friends"><span>My Friends</span></a><a href="#play/friend" data-icon3="handshake"><span>Challenge</span></a></div></div>
+    <div class="item phone-only"><a href="#more" data-tab="more" data-icon3="settings"><span>More</span></a></div>
   </nav>
   <div class="side-end">
+    <button class="side-link" data-bell data-icon="bell"><span>Notifications</span><b class="count bell-count" hidden></b></button>
     <div id="who"></div>
     <button class="side-link" id="open-settings" data-icon="settings"><span>Settings</span></button>
   </div>
@@ -46,7 +54,8 @@
   <section class="page" id="page"></section>
 </main>
 
-<div id="toast" role="status" hidden></div>
+<div id="alerts"><section id="challenge" role="alertdialog" aria-label="New challenge" hidden></section><div id="toast" role="status" hidden></div></div>
+<dialog id="inbox" aria-label="Notifications"></dialog>
 <dialog id="modal"></dialog>
 <dialog id="settings"><h2>Settings</h2><button class="icon x" data-close data-icon="close" aria-label="Close"></button><div class="body"></div></dialog>
 
@@ -73,9 +82,13 @@
 <script src="js/play.js"></script>
 <script src="js/analysis.js"></script>
 <script src="js/puzzles.js"></script>
+<script src="js/drills.js"></script>
+<script src="js/lessons.js"></script>
+<script src="js/learn.js"></script>
 <script src="js/watch.js"></script>
 <script src="js/social.js"></script>
 <script src="js/history.js"></script>
+<script src="js/notices.js"></script>
 <script src="js/touch.js"></script>
 <script src="js/app.js"></script>
 </body>

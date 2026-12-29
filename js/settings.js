@@ -4,7 +4,7 @@
   const old = { wood: 'brown' };
   const settings = {
     board: 'green', theme: 'dark', notation: 'figurine', sound: true, hints: true, coords: true, animate: true,
-    highlight: true, autoQueen: false, premoves: true, confirmResign: true, chat: true, ...store.get('settings'),
+    highlight: true, autoQueen: false, premoves: true, confirmResign: true, chat: true, alerts: true, ...store.get('settings'),
   };
   settings.board = old[settings.board] || (BOARDS[settings.board] ? settings.board : 'green');
   if (settings.theme === 'system' && !store.get('v2')) settings.theme = 'dark';
@@ -32,7 +32,7 @@
     ${segment('notation', 'Move list', [['figurine', 'Pieces'], ['text', 'Letters']])}
     <div class="toggles">
       ${toggle('sound', 'Sounds')}${toggle('coords', 'Coordinates')}${toggle('hints', 'Show legal moves')}${toggle('highlight', 'Highlight last move')}
-      ${toggle('animate', 'Animate pieces')}${toggle('premoves', 'Premoves')}${toggle('autoQueen', 'Always promote to queen')}${toggle('confirmResign', 'Confirm resignation and draw offers')}${toggle('chat', 'Chat in online games')}
+      ${toggle('animate', 'Animate pieces')}${toggle('premoves', 'Premoves')}${toggle('autoQueen', 'Always promote to queen')}${toggle('confirmResign', 'Confirm resignation and draw offers')}${toggle('chat', 'Chat in online games')}${toggle('alerts', 'Show challenges as they arrive')}
     </div>
     <button class="btn" type="button" data-coach>Choose your coach</button>
     <p class="fine">Chess Fun is a fan project. It is not affiliated with Chess.com or Lichess.</p>`;
@@ -90,6 +90,7 @@
     end: (t) => { tone(t, 523, 0.18, 0.2); tone(t + 0.14, 392, 0.18, 0.24); tone(t + 0.3, 330, 0.2, 0.4); },
     low: (t) => { for (const d of [0, 0.12, 0.24]) tone(t + d, 900, 0.16, 0.07); },
     right: (t) => { tone(t, 660, 0.16, 0.12); tone(t + 0.09, 990, 0.16, 0.22); },
+    note: (t) => { tone(t, 587, 0.14, 0.16); tone(t + 0.13, 880, 0.14, 0.3); },
     wrong: (t) => { tone(t, 220, 0.2, 0.18, 0.7, 'triangle'); },
   };
   function sound(kind) {

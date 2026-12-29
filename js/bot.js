@@ -176,6 +176,47 @@
     return best.m;
   }
 
-  root.Bot = { pick, LEVELS };
+  /* ---------- Favourite openings ---------- */
+  // Lines a player always goes for, found by position so that a different move
+  // order still leads there. `w` and `b` say whose habit each line is.
+  const HABITS = {
+    alien: {
+      w: ['e4 c6 d4 d5 Nc3 dxe4 Nxe4 Nf6 Ng5 h6 Nxf7 Kxf7 Nf3', // the Alien Gambit
+        'e4 c6 d4 d5 Nc3 dxe4 Nxe4 Nf6 Ng5 h6 Nxf7 Kxf7 Nf3 Bf5 Ne5+ Kg8 Bc4+ e6 g4', 'e4 c6 d4 d5 Nc3 dxe4 Nxe4 Nf6 Ng5 h6 Nxf7 Kxf7 Nf3 g6 Ne5+ Kg7 Bd3',
+        'e4 c6 d4 d5 Nc3 dxe4 Nxe4 Nf6 Ng5 h6 Nxf7 Kxf7 Nf3 Bg4 Ne5+ Kg8 Nxg4', 'e4 c6 d4 d5 Nc3 dxe4 Nxe4 Nf6 Ng5 h6 Nxf7 Kxf7 Nf3 Nbd7 Bc4+ e6',
+        'e4 e5 Nf3 Nc6 Nc3 Nf6 Nxe5 Nxe5 d4', 'e4 e5 Nf3 Nf6 Nxe5 d6 Nxf7 Kxf7 d4', // no Caro-Kann? The knight goes anyway
+        'e4 d5 d4 dxe4 Nc3', 'e4 e6 d4 d5 Nc3', 'e4 d6 d4', 'e4 g6 d4', 'e4 Nf6 e5'],
+      b: ['e4 c6 d4 d5 Nc3 dxe4 Nxe4 Nf6 Nxf6+ exf6', 'e4 c6 d4 d5 Nd2 dxe4 Nxe4 Nf6 Nxf6+ exf6', 'e4 c6 d4 d5 e5 Bf5 Nf3 e6', 'e4 c6 d4 d5 e5 Bf5 h4 h5', 'e4 c6 d4 d5 exd5 cxd5 Bd3 Nc6 c3 Nf6', 'e4 c6 d4 d5 exd5 cxd5 c4 Nf6 Nc3 e6',
+        'e4 c6 d4 d5 f3 e6', 'e4 c6 Nf3 d5 Nc3 Bg4 h3 Bxf3', 'e4 c6 Nc3 d5', 'e4 c6 c4 d5', 'e4 c6 Bc4 d5 exd5 cxd5', 'e4 c6 f4 d5', 'e4 c6 d3 d5'],
+    },
+  };
+  const compiled = {};
+  function compile(name) {
+    const books = (compiled[name] = { w: new Map(), b: new Map() });
+    for (const side of ['w', 'b']) {
+      for (const text of HABITS[name][side]) {
+        const g = new root.Chess();
+        for (const san of text.split(' ')) {
+          const m = g.moves().find((x) => g.san(x) === san);
+          if (g.turn === side && !books[side].has(g.key())) books[side].set(g.key(), root.Chess.uci(m));
+          g.play(m);
+        }
+      }
+    }
+    return books;
+  }
+  // The move this player always makes here, or null to think for itself.
+  function habit(name, g) {
+    const known = (compiled[name] || compile(name))[g.turn].get(g.key());
+    if (known) return g.find(known);
+    // As Black it is c6 and then d5, whatever White does.
+    if (g.turn === 'b' && !g.inCheck()) {
+      if (g.history.length === 1) return g.find('c7c6');
+      if (g.history.length === 3 && g.board[root.Chess.parse('c6')] === 'p') return g.find('d7d5');
+    }
+    return null;
+  }
+
+  root.Bot = { pick, habit, LEVELS };
   if (typeof module !== 'undefined') module.exports = root.Bot;
 })(typeof self !== 'undefined' ? self : globalThis);

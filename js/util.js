@@ -18,7 +18,7 @@
 
   // Coloured icons with some depth: a dark edge below and a lighter top half.
   const TONES = {
-    play: ['#b2dd74', '#81b64c', '#456b2c'], puzzle: ['#ff9d5c', '#f0793a', '#a3431a'], review: ['#8fe0cf', '#26c2a3', '#13705d'], analysis: ['#a9d4f5', '#5ea9dd', '#2b6591'], watch: ['#a9d4f5', '#5ea9dd', '#2b6591'],
+    play: ['#b2dd74', '#81b64c', '#456b2c'], learn: ['#a9c8f5', '#6c9fe6', '#33598f'], bell: ['#ffe27a', '#f7c631', '#a87c0c'], settings: ['#dedcd9', '#a9a6a2', '#605d59'], user: ['#dedcd9', '#a9a6a2', '#605d59'], puzzle: ['#ff9d5c', '#f0793a', '#a3431a'], review: ['#8fe0cf', '#26c2a3', '#13705d'], analysis: ['#a9d4f5', '#5ea9dd', '#2b6591'], watch: ['#a9d4f5', '#5ea9dd', '#2b6591'],
     friends: ['#ffc777', '#f4a23c', '#a1621a'], bot: ['#b9d6f2', '#7fa9d6', '#456c96'], bolt: ['#ffe27a', '#f7c631', '#a87c0f'], coach: ['#b2dd74', '#81b64c', '#456b2c'], handshake: ['#ffc777', '#f4a23c', '#a1621a'], board: ['#e2bd92', '#c79a6b', '#7b5632'],
     clock: ['#b2dd74', '#81b64c', '#456b2c'], calendar: ['#ff9b8c', '#ea6353', '#9a3024'], trophy: ['#ffe27a', '#f7c631', '#a87c0f'], bullet: ['#ffd27a', '#e0a12b', '#8a5d10'], sun: ['#ffd27a', '#f4a23c', '#a1621a'], crown: ['#ffe27a', '#f7c631', '#a87c0f'], home: ['#d9d5cf', '#a9a49e', '#6b6762'],
   };

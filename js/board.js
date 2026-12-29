@@ -4,7 +4,7 @@
 (function (root) {
   const { squareName, colorOf, parse, other } = Chess;
   const host = $('board');
-  const EMPTY = { board: new Array(128).fill(null), last: null, movable: null, turn: 'w', legal: [], premove: false, badge: null, tint: null, arrows: [], checked: -1 };
+  const EMPTY = { board: new Array(128).fill(null), last: null, movable: null, turn: 'w', legal: [], premove: false, badge: null, tint: null, arrows: [], stars: [], checked: -1 };
   const on = { move() {}, click: null };
   let s = EMPTY;
   let flipped = false;
@@ -174,6 +174,7 @@
 
   function drawOverlay() {
     let out = s.arrows.map((a) => arrow(a.uci, a.color || '#81b64c')).join('') + arrows.map((a) => arrow(a, '#ffaa00')).join('');
+    for (const sq of s.stars) { const { x, y } = cellOf(sq); out += `<svg class="star" x="${x + 0.18}" y="${y + 0.18}" width=".64" height=".64" viewBox="0 0 24 24"><path fill="#f7c631" stroke="#a87c0c" stroke-width="1.2" stroke-linejoin="round" d="M12 2l3 6.6 7 .8-5.200 4.800 1.4 7L12 17.700 5.800 21.200l1.400-7L2 9.400l7-.8z"/></svg>`; }
     if (s.badge) {
       const { x, y } = cellOf(s.badge.sq);
       out += `<svg class="pop" x="${Math.min(x + 0.72, 7.6)}" y="${Math.max(y - 0.2, -0.02)}" width=".44" height=".44" viewBox="0 0 24 24">${s.badge.svg}</svg>`;

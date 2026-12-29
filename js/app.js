@@ -19,18 +19,21 @@
 
   function frame() {
     const a = Lichess.account();
+    UI.put($('top-who'), Lichess.signedIn() ? `<a class="avatar" href="#profile" aria-label="Your profile">${UI.face(a || { name: '' })}</a>` : '<button class="btn small green" data-login>Log in</button>');
     UI.put($('who'), Lichess.signedIn() ? `<a class="side-link" href="#profile"><span class="avatar">${UI.face(a || { name: '' })}</span><span>${escapeHTML(a ? a.name : 'Profile')}</span></a>`
       : `<a class="side-link" href="#profile">${icon('user')}<span>Profile</span></a><button class="btn green login-btn" data-login>Log in</button>`);
-    const n = Lichess.invites().length + Lichess.games().filter((g) => g.isMyTurn && g.gameId !== Lichess.current()).length;
-    $('play-count').hidden = !n;
-    $('play-count').textContent = n;
+    // One bar for whatever is going on elsewhere: a search, or a game to return to.
+    const search = Lichess.seeking();
     const cur = Game.current();
     const foe = cur && Game.live() ? (cur.me === 'w' ? cur.black : cur.white) : null;
-    if (foe) UI.put($('resume'), `${icon('play')}<span>Return to your game${cur.me ? ` against ${escapeHTML(foe.name)}` : ''}</span>`);
-    $('resume').hidden = !foe || Nav.at() === 'game';
+    const bar = $('resume');
+    bar.href = search ? '#play/online' : '#game';
+    if (search) UI.put(bar, `<span class="spin"></span><span>${search.kind === 'challenge' ? `Waiting for ${escapeHTML(search.name)}` : 'Finding an opponent'}</span>`);
+    else if (foe) UI.put(bar, `${icon('play')}<span>Return to your game${cur.me ? ` against ${escapeHTML(foe.name)}` : ''}</span>`);
+    bar.hidden = search ? Nav.at() === 'play/online' : !foe || Nav.at() === 'game';
   }
   Lichess.onChange(frame);
-  window.addEventListener('hashchange', frame);
+  Nav.onShow(frame);
 
   $('open-settings').addEventListener('click', Settings.open);
   document.addEventListener('keydown', (ev) => {
@@ -38,6 +41,7 @@
     const where = Nav.at();
     const page = where === 'game' ? Game : where === 'analysis' ? Analysis : null;
     const key = { ArrowLeft: 'prev', ArrowRight: 'next', ArrowUp: 'first', ArrowDown: 'last', f: 'flip' }[ev.key];
+    if (where === 'lesson' && ev.key === 'h') document.querySelector('#panel [data-do=hint]')?.click();
     if (ev.key === 'Escape') { Board.cancel(); Board.clearPremoves(); }
     if (!page || !key || (where === 'analysis' && ['working', 'summary'].includes(Analysis.state().mode))) return;
     ev.preventDefault();
@@ -50,6 +54,7 @@
     const said = await Lichess.finishLogin();
     Nav.start();
     frame();
+    Notices.draw();
     if (said) toast(said);
     if (Lichess.signedIn()) {
       Lichess.refresh().catch(() => {});

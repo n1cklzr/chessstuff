@@ -286,8 +286,8 @@
     const began = Date.now();
     const power = strength(bot);
     const hurry = cur.clock ? Math.min(1, left(cur.g.turn) / 60000) : 1;
-    let m = null;
-    if (power === 'max' || power > 1400) {
+    let m = bot.habit && !cur.fen ? Bot.habit(bot.habit, cur.g) : null;
+    if (!m && (power === 'max' || power > 1400)) {
       try {
         const best = await Engine.move(moves(), power, Math.max(60, (cur.think || (power === 'max' ? 1000 : 400)) * hurry), cur.fen);
         if (!alive()) return;
@@ -411,7 +411,7 @@
     const color = c.me === 'w' ? 'black' : 'white';
     const go = c.foeAI ? Lichess.computer(c.foeAI, c.tc, color) : Lichess.challenge(c.foe.name, c.tc, { rated: c.rated, color });
     if (!c.foeAI) Nav.go('play/online');
-    return Promise.resolve(go).then((r) => { if (r === 'sent') toast(`Challenge sent to ${c.foe.name}.`); }).catch((err) => toast(err.message));
+    return Promise.resolve(go).then((r) => { if (r === 'sent') toast(`Challenge sent to ${c.foe.name}. The bell tells you when they answer.`); }).catch((err) => toast(err.message));
   }
 
   /* ---------- Buttons ---------- */
@@ -609,7 +609,7 @@
     layout: 'board', tab: 'play', title: 'Game', phone: 'board',
     enter(el) {
       if (!cur) { Nav.go('play', { replace: true }); return; }
-      el.innerHTML = `<header class="phead">${icon(headIcon())}<h2>${title()}</h2></header><div class="say" id="g-say"></div><p class="opening" id="g-opening"></p>
+      el.innerHTML = `<header class="phead"><a class="icon phone-only" href="#home" aria-label="Leave the board">${icon('back')}</a>${icon(headIcon())}<h2>${title()}</h2><button class="icon end phone-only" data-act="flip" aria-label="Flip board">${icon('flip')}</button></header><div class="say" id="g-say"></div><p class="opening" id="g-opening"></p>
         <div class="moves" id="g-moves"></div><div class="chat" id="g-chat" hidden><div id="g-lines" role="log"></div><form><input name="text" maxlength="140" placeholder="Send a message" aria-label="Message" autocomplete="off"></form></div>
         <div class="offer" id="g-offer" role="status" hidden></div><footer id="g-actions"></footer>`;
       for (const id of ['g-say', 'g-opening', 'g-moves', 'g-lines', 'g-offer', 'g-actions']) $(id).lastHTML = '';

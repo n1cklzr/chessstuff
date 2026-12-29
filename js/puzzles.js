@@ -282,5 +282,5 @@
     leave() { run++; if (rush) clearInterval(rush.timer); rush = null; Board.cancel(); },
   });
 
-  root.Puzzles = { build, today, me: () => me };
+  root.Puzzles = { solvedToday: () => !!me.daily[today()], build, today, me: () => me };
 })(self);

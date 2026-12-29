@@ -121,6 +121,7 @@ wei|Wei|2450|CN|calm||skin=light hair=side hc=black top=#1f6c66 glasses square m
     { id: 'annacramling', name: 'Anna Cramling', mark: 'AC', rating: 2347, cc: 'SE', tint: '#a2425c', about: 'WFM and streamer, often seen playing in parks.' },
     { id: 'alexandrabotez', name: 'Alexandra Botez', mark: 'AB', rating: 2504, cc: 'CA', tint: '#6b4c9a', about: 'WFM and co-host of BotezLive.' },
     { id: 'dinabelenkaya', name: 'Dina Belenkaya', mark: 'DB', rating: 2600, cc: 'IL', tint: '#2f7f95', about: 'WGM, streamer and commentator.' },
+    { id: 'witty_alien', name: 'Witty Alien', mark: 'WA', rating: 2447, cc: 'BG', tint: '#4b2a7b', habit: 'alien', about: 'CM and streamer. Always the Alien Gambit as White and the Caro-Kann as Black.' },
     { id: 'imrosen', name: 'Eric Rosen', mark: 'ER', rating: 2803, cc: 'US', tint: '#3f7d4e', about: 'IM with a soft spot for stalemate tricks.' },
     { id: 'knvb', name: 'Aman Hambleton', mark: 'AH', rating: 2928, cc: 'CA', tint: '#8a6a2b', about: 'GM from the chessbrah channel.' },
     { id: 'gothamchess', name: 'GothamChess', mark: 'GC', rating: 2936, cc: 'US', tint: '#5a62b0', about: 'Levy Rozman, IM and chess teacher on YouTube.' },

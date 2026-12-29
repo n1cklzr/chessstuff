@@ -92,7 +92,7 @@
       foe: 'Your opponent has an idea. Cute.|Not bad from them. I\'ve refuted better.|That one would have made me think. Briefly.', small: 'Imprecise. I collect small mistakes like that until people resign.|They\'re drifting. I\'d feel it from here.|A tiny error. Tiny errors are all I need.', gift: 'They\'ve gone wrong. I\'d finish it here.|That\'s a gift. I never get gifts, people are too scared.|Now play like me for one move.', clue: 'I\'ll spell it out:|What I noticed at once:|Since you asked the best:', ruled: 'If you must play a gambit:|I don\'t need gambits, but the rule is:',
       own: { loses: 'The {a} on {sq} is unprotected. I\'d have noticed in my sleep.', fork: 'A fork on the {a} and the {b}. Elementary, but correct.', castle: 'Castling. My king usually just walks.', trade: 'A trade. Good, endgames are where I live.', ending: 'An endgame. My living room. Watch closely.', left: 'Out of theory. This is where I start, and where most people stop.' } },
 
-    { id: 'alien', name: 'Witty Alien', style: 'Gambit-obsessed trickster', about: 'A Witty Alien parody: if a piece can be sacrificed, it should be.', emblem: EMBLEMS.alien, fan: true,
+    { id: 'alien', name: 'Witty Alien', style: 'Gambit-obsessed trickster', about: 'A Witty Alien parody: if a piece can be sacrificed, it should be.', emblem: EMBLEMS.alien, fan: true, habit: 'alien',
       hi: 'Greetings, earthling. Which piece shall we throw away first?|I come in peace. My knights don\'t.',
       win: 'Your planet has been conquered. Politely.', lose: 'Impossible! Beam me up, I need to rethink everything.', none: 'A draw? On my planet we sacrifice something to break ties.',
       wait: 'Scanning your brain. Sorry, your game.',
@@ -231,11 +231,28 @@
 
   /* ---------- Choosing one ---------- */
   const listeners = [];
+  // What they say in lessons: a right move, a wrong one, a finished lesson.
+  const TEACH = {
+    david: { yes: 'Exactly right.|Well done.|Yes, that\'s the one.|Good eye.', nope: 'Not quite. Take another look.|Close, but there\'s something better.|Hmm, try once more.', pass: 'Lovely work. That one is yours now.|Great progress. Shall we go on?' },
+    mae: { yes: 'Yes! You\'re on fire!|Woohoo, got it!|Boom, perfect!|Love it!', nope: 'Ooh, so close! Again!|Nope, but you\'ve got this!|Shake it off and try again!', pass: 'You did it! High five!|Lesson crushed! Next one?' },
+    dante: { yes: 'Correct.|Good. Next.|Precise.|That\'s the standard.', nope: 'No. Think, then move.|Wrong. Again.|You rushed that. Again.', pass: 'Acceptable work. Keep the pace up.|Done. Don\'t get comfortable.' },
+    nadia: { yes: 'Correct, and for the right reason.|Yes, that follows.|Good calculation.|Precisely.', nope: 'Let\'s test that idea. It doesn\'t hold.|Not this one. What did we miss?|Check it once more, step by step.', pass: 'You\'ve understood it, not just remembered it.|A clean result. On to the next question.' },
+    levy: { yes: 'Oh, look at you! Beautiful.|Yes! That\'s the move, folks.|Clean. Very clean.|You just did that. Wow.', nope: 'My friend. No.|What are we doing? Try again.|That\'s a move. Not THE move.', pass: 'Ladies and gentlemen, lesson complete. I\'m proud.|You survived my lesson. Get in there and use it.' },
+    hikaru: { yes: 'Yeah, this is just winning.|Takes takes takes, easy.|Good move, chat.|Yep, yep, yep.', nope: 'No no no, wait.|Chat, what was that?|Uh, I don\'t think that works.', pass: 'Okay, that was easy. Next one.|Clean speedrun. Let\'s go again.' },
+    magnus: { yes: 'Obviously.|Fine. I saw it earlier.|Correct. Even you found it.|Yes. Not hard, was it?', nope: 'No. I\'m a little disappointed.|I wouldn\'t.|Really? Try again.', pass: 'Not bad. Not me, but not bad.|You\'re improving. Slowly.' },
+    alien: { yes: 'Excellent, earthling!|My antennas approve.|Correct! The mothership is pleased.|Beep boop, brilliant.', nope: 'That move is from the wrong galaxy.|Houston, no.|Turn the spaceship around and try again.', pass: 'Lesson complete. You may now sacrifice something.|One small lesson for you, one giant leap for gambits.' },
+    mittens: { yes: 'Purr. Good.|Mew. You may live.|Yes. The mouse never had a chance.|Good little human.', nope: 'Hehe. No.|Wrong. I felt that one.|Mew. They would have eaten you.', pass: 'You learn quickly. I\'ll have to watch you.|Meow. Done. The dark is a little less dark now.' },
+  };
+  function teach(coach, what) {
+    const list = TEACH[coach.id][what].split('|');
+    return list[Math.floor(Math.random() * list.length)];
+  }
+
   const byId = (id) => COACHES.find((x) => x.id === id);
   const saved = () => (root.store && root.store.get('coach')) || 'david';
   const current = () => byId(saved()) || COACHES[0];
   // A coach as an opponent. Their level is shared, so changing coach keeps it.
-  const asBot = (x) => (x.bot = x.bot || { id: 'coach:' + x.id, name: x.name, rating: 1200, coach: x.id, about: x.about, look: x.look, emblem: x.emblem, cat: x.cat, style: {}, hi: x.hi.split('|')[0],
+  const asBot = (x) => (x.bot = x.bot || { id: 'coach:' + x.id, name: x.name, rating: 1200, coach: x.id, about: x.about, look: x.look, emblem: x.emblem, cat: x.cat, habit: x.habit, style: {}, hi: x.hi.split('|')[0],
     lines: { hi: x.hi.split('|'), win: [x.win], lose: [x.lose], none: [x.none] } });
   function choose(id) {
     if (!byId(id)) return;
@@ -256,6 +273,6 @@
   const avatar = () => `<button class="avatar pick-coach" data-coach aria-label="${current().name}, change coach" title="Change coach">${root.portrait(asBot(current()))}</button>`;
   if (root.document) document.addEventListener('click', (ev) => { if (ev.target.closest('[data-coach]')) { $('settings').close(); picker(); } });
 
-  root.Coaches = { list: COACHES, SAY, current, byId, asBot, choose, picker, avatar, speaker, onChange: (fn) => listeners.push(fn) };
+  root.Coaches = { list: COACHES, SAY, current, byId, asBot, choose, picker, avatar, speaker, teach, onChange: (fn) => listeners.push(fn) };
   if (typeof module !== 'undefined') module.exports = root.Coaches;
 })(typeof self !== 'undefined' ? self : globalThis);

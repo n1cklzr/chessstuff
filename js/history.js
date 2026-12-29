@@ -43,6 +43,7 @@
     const mine = everything.filter((g) => g.me && accuracy[g.id]).map((g) => Number(accuracy[g.id][g.me])).filter((n) => n > 0);
     const played = everything.filter((g) => resultOf(g) !== 'none');
     const won = played.filter((g) => resultOf(g) === 'won').length;
+    $('h-stats').hidden = !everything.length;
     UI.put($('h-stats'), [[everything.length, 'Games'], [played.length ? Math.round((won / played.length) * 100) + '%' : '-', 'Win rate'], [mine.length ? (mine.reduce((a, b) => a + b, 0) / mine.length).toFixed(1) : '-', 'Average accuracy'], [everything.filter((g) => accuracy[g.id]).length, 'Reviewed']]
       .map(([v, t]) => `<div><b>${v}</b><span>${t}</span></div>`).join(''));
     const waiting = Object.values(note).includes('Loading');
