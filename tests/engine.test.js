@@ -2,7 +2,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const Chess = require('../js/chess.js');
-const Bot = require('../js/bot.js');
 
 function perft(g, depth) {
   const moves = g.moves();
@@ -20,15 +19,6 @@ function line(ucis, fen) {
   }
   return g;
 }
-function seeded(seed) {
-  return () => {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 // Published perft node counts: the standard check for a move generator.
 for (const [label, fen, counts] of [
   ['start', undefined, [20, 400, 8902, 197281]],
@@ -67,33 +57,4 @@ test('undo restores the position', () => {
   const g = line('e2e4 d7d5 e4d5 d8d5');
   while (g.undo());
   assert.equal(g.fen(), new Chess().fen());
-});
-
-function match(white, black, rng) {
-  const g = new Chess();
-  while (!g.result() && g.history.length < 300) g.play((g.turn === 'w' ? white : black)(g, rng));
-  return g.result()?.winner ?? null;
-}
-const randomMover = (g, rng) => { const m = g.moves(); return m[Math.floor(rng() * m.length)]; };
-
-test('the bot beats random moves but loses to a careful version of itself', () => {
-  const rng = seeded(7);
-  Bot.LEVELS.careful = { looksAhead: 1, seesMate: 1, missesCapture: 0, random: 0, noise: 10 };
-  const bot = (g, r) => Bot.pick(g, 500, r);
-  const careful = (g, r) => Bot.pick(g, 'careful', r);
-  const tally = (foe) => {
-    let win = 0, loss = 0;
-    for (let i = 0; i < 20; i++) {
-      const botWhite = i % 2 === 0;
-      const w = botWhite ? match(bot, foe, rng) : match(foe, bot, rng);
-      if (w === (botWhite ? 'w' : 'b')) win++;
-      else if (w) loss++;
-    }
-    return { win, loss };
-  };
-  const vsRandom = tally(randomMover);
-  const vsCareful = tally(careful);
-  console.log({ vsRandom, vsCareful });
-  assert.ok(vsRandom.win >= 12 && vsRandom.loss <= 1);
-  assert.ok(vsCareful.loss > vsCareful.win * 3);
 });

@@ -38,6 +38,7 @@
       store.set('settings', settings);
       applySettings();
       drawMarks();
+      if (el.name === 'animate') demoStep();
       if (el.name === 'sound' && el.checked) sound('move');
     });
   });
@@ -81,9 +82,63 @@
   let legal = [];
   let selected = -1;
   let botTimer = 0;
+  let foe = ROSTER[1];  // the bot being played, or null for two players
 
+  const turnOwner = () => (foe ? me : game.turn); // whose pieces may be moved
+  const inGame = () => app.dataset.screen === 'game';
   const live = () => view === boards.length - 1;
-  const canMove = () => app.dataset.screen === 'game' && playing && !result && live() && game.turn === me;
+  const canMove = () => inGame() && playing && !result && live() && game.turn === turnOwner();
+
+  /* ---------- Bots: results against each, and who is next ---------- */
+  const record = store.get('record') || {}; // rating -> { w, l, d }
+  const beaten = (bot) => (record[bot.rating]?.w || 0) > 0;
+  const nextBot = () => ROSTER.find((b) => !beaten(b)) || ROSTER[ROSTER.length - 1];
+  const avatar = (bot) => `<span class="avatar" style="background:${bot.color}">${pieceSVG(bot.piece.toUpperCase())}</span>`;
+
+  function noteResult() {
+    if (!foe) return;
+    const r = (record[foe.rating] = record[foe.rating] || { w: 0, l: 0, d: 0 });
+    r[!result.winner ? 'd' : result.winner === me ? 'w' : 'l']++;
+    store.set('record', record);
+  }
+
+  /* ---------- Demo: two bots play on the board behind the menus ---------- */
+  const demo = { game: new Chess(), w: null, b: null, sans: [], timer: 0 };
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+  function demoStep() {
+    clearTimeout(demo.timer);
+    if (inGame() || !settings.animate || still.matches) return;
+    let wait = 1300;
+    if (!document.hidden) {
+      if (!demo.w || demo.game.result() || demo.sans.length >= 160) {
+        const i = Math.floor(Math.random() * 3); // the slower thinkers stay out
+        const pair = [ROSTER[i], ROSTER[i + 1]];
+        if (Math.random() < 0.5) pair.reverse();
+        [demo.w, demo.b] = pair;
+        demo.game = new Chess();
+        demo.sans = [];
+      } else {
+        const m = Bot.pick(demo.game, (demo.game.turn === 'w' ? demo.w : demo.b).rating);
+        demo.sans.push(demo.game.san(m));
+        demo.game.play(m);
+        if (demo.game.result()) wait = 4000;
+      }
+      drawBoard();
+    }
+    demo.timer = setTimeout(demoStep, wait);
+  }
+
+  // What the board shows right now: the real game, or the demo behind menus.
+  function shown() {
+    if (!inGame()) {
+      const h = demo.game.history;
+      return { board: demo.game.board, last: h.length ? h[h.length - 1].m : null, san: demo.sans[h.length - 1], ply: h.length, w: demo.w, b: demo.b };
+    }
+    const you = { name: 'You', piece: 'k' };
+    const side = (c) => (!foe ? { name: c === 'w' ? 'White' : 'Black', piece: 'k' } : c === me ? you : foe);
+    return { board: boards[view], last: view ? game.history[view - 1].m : null, san: sans[view - 1], ply: view, w: side('w'), b: side('b') };
+  }
 
   /* ---------- Board drawing ---------- */
   const squares = {}; // screen cell index -> element
@@ -92,18 +147,22 @@
   const cellOf = (sq) => {
     const r = sq >> 4;
     const f = sq & 7;
-    return flipped ? { x: 7 - f, y: 7 - r } : { x: f, y: r };
+    return drawnFlipped ? { x: 7 - f, y: 7 - r } : { x: f, y: r };
   };
   const place = (el, sq) => {
     const { x, y } = cellOf(sq);
     el.style.transform = `translate(${x * 100}%, ${y * 100}%)`;
   };
 
+  let drawnFlipped = null;
   function drawSquares() {
+    const want = inGame() && flipped;
+    if (want === drawnFlipped) return;
+    drawnFlipped = want;
     $('squares').textContent = '';
     for (let y = 0; y < 8; y++) {
       for (let x = 0; x < 8; x++) {
-        const sq = flipped ? (7 - y) * 16 + 7 - x : y * 16 + x;
+        const sq = want ? (7 - y) * 16 + 7 - x : y * 16 + x;
         const el = document.createElement('div');
         el.className = 'sq' + ((x + y) % 2 ? ' dark' : '');
         if (x === 0) el.innerHTML += `<i class="rank">${name(sq)[1]}</i>`;
@@ -117,7 +176,7 @@
   // Match on-screen pieces to the wanted position, moving elements where
   // possible so every kind of change (moves, castling, undo) animates.
   function drawPieces() {
-    const board = boards[view];
+    const { board } = shown();
     const need = [];
     const spare = new Set(pieceEls);
     for (let sq = 0; sq < 120; sq++) {
@@ -141,7 +200,7 @@
     for (const e of spare) e.el.remove();
     pieceEls = pieceEls.filter((e) => !spare.has(e));
     for (const e of pieceEls) {
-      e.el.className = 'piece' + (colorOf(e.p) === me ? ' mine' : '');
+      e.el.className = 'piece' + (colorOf(e.p) === turnOwner() ? ' mine' : '');
       place(e.el, e.sq);
     }
   }
@@ -149,13 +208,13 @@
   function drawMarks() {
     for (const el of Object.values(squares)) el.classList.remove('last', 'sel', 'hint', 'full', 'check', 'over');
     app.classList.toggle('can-move', canMove());
-    if (view > 0) {
-      const { m } = game.history[view - 1];
-      squares[m.from].classList.add('last');
-      squares[m.to].classList.add('last');
+    const { board, last, san, ply } = shown();
+    if (last) {
+      squares[last.from].classList.add('last');
+      squares[last.to].classList.add('last');
     }
-    if (/[+#]$/.test(sans[view - 1] || '')) {
-      squares[boards[view].indexOf(view % 2 ? 'k' : 'K')].classList.add('check');
+    if (/[+#]$/.test(san || '')) {
+      squares[board.indexOf(ply % 2 ? 'k' : 'K')].classList.add('check');
     }
     if (selected >= 0) {
       squares[selected].classList.add('sel');
@@ -170,7 +229,7 @@
   }
 
   function drawPlayers() {
-    const board = boards[view];
+    const { board, ...people } = shown();
     const count = {};
     let balance = 0;
     for (let sq = 0; sq < 120; sq++) {
@@ -185,13 +244,14 @@
       let taken = '';
       for (const t of 'pnbrq') taken += pieceSVG(cast(t)).repeat(Math.max(0, FULL[t] - (count[cast(t)] || 0)));
       const lead = color === 'w' ? balance : -balance;
-      const isMe = color === me;
-      el.innerHTML = `<span class="avatar">${pieceSVG(color === 'w' ? 'K' : 'k')}</span>
-        <strong>${isMe ? 'You' : 'Beginner'}</strong>${isMe ? '' : '<span class="rating">500</span>'}
+      const who = people[color];
+      if (!who) { el.innerHTML = ''; return; } // the demo has not started
+      const face = who.rating ? avatar(who) : `<span class="avatar">${pieceSVG(color === 'w' ? 'K' : 'k')}</span>`;
+      el.innerHTML = `${face}<strong>${who.name}</strong>${who.rating ? `<span class="rating">${who.rating}</span>` : ''}
         <span class="taken">${taken}${lead > 0 ? `<b>+${lead}</b>` : ''}</span>`;
     };
-    fill($('player-top'), flipped ? 'w' : 'b');
-    fill($('player-bottom'), flipped ? 'b' : 'w');
+    fill($('player-top'), drawnFlipped ? 'w' : 'b');
+    fill($('player-bottom'), drawnFlipped ? 'b' : 'w');
   }
 
   function drawMoves() {
@@ -219,22 +279,35 @@
   }
 
   function drawStatus() {
-    let text = game.turn === me ? 'Your move' : 'Beginner is thinking';
-    if (result) text = !result.winner ? 'Draw' : result.winner === me ? 'You won' : 'You lost';
+    const side = (c) => (c === 'w' ? 'White' : 'Black');
+    let text = !foe ? `${side(game.turn)} to move` : game.turn === me ? 'Your move' : `${foe.name} is thinking`;
+    if (result) {
+      text = !result.winner ? 'Draw' : !foe ? `${side(result.winner)} won`
+        : result.winner === me ? `You beat ${foe.name}` : `${foe.name} won`;
+      const up = foe && result.winner === me ? ROSTER[ROSTER.indexOf(foe) + 1] : null;
+      $('next').hidden = !up;
+      if (up) $('next').textContent = `Play ${up.name}, ${up.rating}`;
+      $('rematch').classList.toggle('primary', !up);
+    }
     $('status').textContent = text;
     $('over').hidden = !result;
     if (result) $('over-reason').textContent = `By ${result.reason}.`;
-    $('undo').disabled = !!result || !game.history.some((h) => colorOf(h.m.piece) === me);
+    $('undo').disabled = !!result || !game.history.some((h) => !foe || colorOf(h.m.piece) === me);
     $('resign').disabled = !!result;
     disarmResign();
     $('nav-first').disabled = $('nav-prev').disabled = view === 0;
     $('nav-last').disabled = $('nav-next').disabled = live();
   }
 
-  function draw() {
+  function drawBoard() {
+    drawSquares();
     drawPieces();
     drawMarks();
     drawPlayers();
+  }
+
+  function draw() {
+    drawBoard();
     drawMoves();
     drawStatus();
   }
@@ -246,7 +319,8 @@
   }
 
   /* ---------- Game flow ---------- */
-  function newGame(color, moves = []) {
+  function newGame(opponent, color, moves = []) {
+    foe = opponent;
     clearTimeout(botTimer);
     cancelInput();
     game = new Chess();
@@ -259,16 +333,15 @@
     for (const u of moves) {
       const m = game.find(u);
       if (!m) break;
-      record(m);
+      addMove(m);
     }
     result = game.result();
     view = boards.length - 1;
-    drawSquares();
     go('game');
     nextTurn();
   }
 
-  function record(m) {
+  function addMove(m) {
     sans.push(game.san(m));
     game.play(m);
     boards.push(game.board.slice());
@@ -276,13 +349,14 @@
 
   function save() {
     store.set('game', playing && !result && game.history.length
-      ? { me, moves: game.history.map((h) => Chess.uci(h.m)) } : null);
+      ? { me, bot: foe ? foe.rating : null, moves: game.history.map((h) => Chess.uci(h.m)) } : null);
   }
 
   function commit(m) {
     const wasLive = live();
-    record(m);
+    addMove(m);
     result = game.result();
+    if (result) noteResult();
     if (wasLive || result) view = boards.length - 1;
     sound(result ? 'end' : game.inCheck() ? 'check' : m.captured ? 'capture' : 'move');
     nextTurn();
@@ -294,8 +368,8 @@
     save();
     draw();
     clearTimeout(botTimer);
-    if (!result && game.turn !== me && app.dataset.screen === 'game') {
-      botTimer = setTimeout(() => commit(Bot.pick(game, 500)), 500 + Math.random() * 900);
+    if (!result && foe && game.turn !== me && inGame()) {
+      botTimer = setTimeout(() => commit(Bot.pick(game, foe.rating)), 500 + Math.random() * 900);
     }
   }
 
@@ -307,7 +381,7 @@
       game.undo();
       sans.pop();
       boards.pop();
-    } while (game.turn !== me);
+    } while (foe && game.turn !== me);
     view = boards.length - 1;
     nextTurn();
   }
@@ -323,7 +397,8 @@
       resignTimer = setTimeout(disarmResign, 3000);
       return;
     }
-    result = { winner: other(me), reason: 'resignation' };
+    result = { winner: other(turnOwner()), reason: 'resignation' };
+    noteResult();
     sound('end');
     nextTurn();
   });
@@ -336,7 +411,7 @@
     const x = Math.floor(((ev.clientX - box.left) / box.width) * 8);
     const y = Math.floor(((ev.clientY - box.top) / box.height) * 8);
     if (x < 0 || x > 7 || y < 0 || y > 7) return -1;
-    return flipped ? (7 - y) * 16 + 7 - x : y * 16 + x;
+    return drawnFlipped ? (7 - y) * 16 + 7 - x : y * 16 + x;
   }
 
   function cancelInput() {
@@ -366,7 +441,7 @@
     ['q', 'n', 'r', 'b'].forEach((t, i) => {
       const m = options.find((o) => o.promo === t);
       const b = document.createElement('button');
-      b.innerHTML = pieceSVG(me === 'w' ? t.toUpperCase() : t);
+      b.innerHTML = pieceSVG(game.turn === 'w' ? t.toUpperCase() : t);
       b.setAttribute('aria-label', { q: 'Queen', n: 'Knight', r: 'Rook', b: 'Bishop' }[t]);
       b.style.left = x * 12.5 + '%';
       b.style.top = (y === 0 ? i : 7 - i) * 12.5 + '%';
@@ -383,12 +458,12 @@
 
   $('board').addEventListener('pointerdown', (ev) => {
     if (ev.button !== 0 || drag || !$('promo').hidden) return;
-    if (playing && !live() && app.dataset.screen === 'game') { show(boards.length - 1); return; }
+    if (playing && !live() && inGame()) { show(boards.length - 1); return; }
     if (!canMove()) return;
     const sq = squareAt(ev);
     if (selected >= 0 && tryMove(sq)) return;
     const p = game.board[sq];
-    if (!p || colorOf(p) !== me) {
+    if (!p || colorOf(p) !== turnOwner()) {
       selected = -1;
       drawMarks();
       return;
@@ -436,40 +511,94 @@
   function go(screen) {
     app.dataset.screen = screen;
     for (const s of ['menu', 'setup', 'settings', 'game']) $('screen-' + s).hidden = s !== screen;
-    if (screen === 'menu') {
-      const saved = store.get('game');
-      const open = (playing && !result && game.history.length > 0) || !!saved;
-      $('continue').hidden = !open;
-      $('play').classList.toggle('primary', !open);
-      $('play').textContent = open ? 'New game' : 'Play bot';
+    if (screen === 'menu') drawMenu();
+    if (screen === 'setup') drawSetup();
+    clearTimeout(demo.timer);
+    if (screen !== 'game') {
+      drawBoard();
+      demo.timer = setTimeout(demoStep, 700);
+    }
+    scrollTo(0, 0);
+  }
+
+  // The unfinished game, whether it is in memory or left from another visit.
+  const botByRating = (r) => (r === null ? null : ROSTER.find((b) => b.rating === r) || ROSTER[1]);
+
+  function drawMenu() {
+    const saved = store.get('game') || (playing && !result && game.history.length
+      ? { bot: foe ? foe.rating : null, moves: game.history } : null);
+    $('continue').hidden = !saved;
+    if (saved) {
+      const bot = botByRating(saved.bot === undefined ? 500 : saved.bot);
+      $('continue-info').textContent = `${bot ? 'Against ' + bot.name : 'Two players'}, move ${Math.floor(saved.moves.length / 2) + 1}`;
+      $('continue-avatar').innerHTML = pieceSVG(bot ? bot.piece.toUpperCase() : 'K');
+    }
+    $('continue').classList.toggle('main', !!saved);
+    $('play').classList.toggle('main', !saved);
+    const won = ROSTER.filter(beaten).length;
+    $('play-info').textContent = `${ROSTER.length} opponents, ${ROSTER[0].rating} to ${ROSTER[ROSTER.length - 1].rating}`;
+    $('ladder-title').textContent = won === ROSTER.length ? 'You have beaten every bot'
+      : won ? `${won} of ${ROSTER.length} bots beaten. Next: ${nextBot().name}` : 'Can you beat all five?';
+    $('ladder').textContent = '';
+    for (const bot of ROSTER) {
+      const b = document.createElement('button');
+      b.className = beaten(bot) ? 'beaten' : '';
+      b.innerHTML = `${avatar(bot)}<span>${bot.rating}</span>`;
+      b.setAttribute('aria-label', `${bot.name}, ${bot.rating}${beaten(bot) ? ', beaten' : ''}`);
+      b.addEventListener('click', () => { chosen = bot; go('setup'); });
+      $('ladder').append(b);
+    }
+  }
+
+  let chosen = null;
+  function drawSetup() {
+    chosen = chosen || nextBot();
+    $('bots').textContent = '';
+    for (const bot of ROSTER) {
+      const r = record[bot.rating];
+      const label = document.createElement('label');
+      label.innerHTML = `<input type="radio" name="bot" value="${bot.rating}">
+        <span class="bot">${avatar(bot)}<span><strong>${bot.name}</strong> <span class="rating">${bot.rating}</span>
+        <small>${bot.about}</small></span>${r ? `<small class="score">${r.w} won<br>${r.l} lost</small>` : ''}</span>`;
+      const input = label.querySelector('input');
+      input.checked = bot === chosen;
+      input.addEventListener('change', () => { chosen = bot; });
+      $('bots').append(label);
     }
   }
 
   function toMenu() {
     clearTimeout(botTimer);
     cancelInput();
-    drawMarks();
+    chosen = null;
     go('menu');
   }
 
   document.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', toMenu));
   $('play').addEventListener('click', () => go('setup'));
+  $('two').addEventListener('click', () => newGame(null, 'w'));
   $('open-settings').addEventListener('click', () => go('settings'));
   $('continue').addEventListener('click', () => {
-    if (playing && !result) { go('game'); view = boards.length - 1; nextTurn(); return; }
+    if (playing && !result && game.history.length) {
+      go('game');
+      view = boards.length - 1;
+      nextTurn();
+      return;
+    }
     const saved = store.get('game');
-    newGame(saved.me, saved.moves);
+    newGame(botByRating(saved.bot === undefined ? 500 : saved.bot), saved.me, saved.moves);
   });
   $('start').addEventListener('click', () => {
     const c = document.querySelector('[name=color]:checked').value;
-    newGame(c === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : c);
+    newGame(chosen, c === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : c);
   });
-  $('rematch').addEventListener('click', () => go('setup'));
+  // A rematch swaps colors, as over a real board.
+  $('rematch').addEventListener('click', () => newGame(foe, foe ? other(me) : 'w'));
+  $('next').addEventListener('click', () => newGame(ROSTER[ROSTER.indexOf(foe) + 1], me));
   $('undo').addEventListener('click', undo);
   $('flip').addEventListener('click', () => {
     cancelInput();
     flipped = !flipped;
-    drawSquares();
     draw();
   });
   $('nav-first').addEventListener('click', () => show(0));
@@ -477,15 +606,14 @@
   $('nav-next').addEventListener('click', () => show(view + 1));
   $('nav-last').addEventListener('click', () => show(boards.length - 1));
   addEventListener('keydown', (ev) => {
-    if (app.dataset.screen !== 'game' || ev.target.matches('input')) return;
+    if (!inGame() || ev.target.matches('input')) return;
     if (ev.key === 'ArrowLeft') show(view - 1);
     else if (ev.key === 'ArrowRight') show(view + 1);
     else if (ev.key === 'Escape') { cancelInput(); drawMarks(); }
   });
 
-  $('setup-avatar').innerHTML = pieceSVG('p');
+  $('play-avatar').innerHTML = pieceSVG('N');
+  $('two-avatar').innerHTML = pieceSVG('K') + pieceSVG('k');
   applySettings();
-  drawSquares();
-  draw();
   go('menu');
 })();

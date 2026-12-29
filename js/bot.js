@@ -1,20 +1,26 @@
-// A beginner bot. It plays like a new player: it likes the centre, grabs free
-// pieces, but often forgets to check what you can take back.
+// The bots. They share one search and differ only by the numbers in LEVELS:
+// how far they look, how often they overlook things, how fuzzy they judge.
 (function (root) {
   const Chess = root.Chess || require('./chess.js');
   const VALUE = { p: 100, n: 300, b: 310, r: 500, q: 900, k: 0 };
   const MATE = 100000;
 
-  // Each level is only numbers, so adding stronger or weaker bots is easy.
+  // looksAhead     chance per turn of checking the opponent's replies at all
+  // seesMate       chance of spotting a mate in one
+  // missesCapture  chance of overlooking each available capture
+  // random         chance of a completely aimless move
+  // noise          how fuzzy its judgement is, in centipawns
+  // depth          half-moves searched before following captures; keep it odd, since
+  //                stopping on its own turn makes a bot blind to threats
+  // trades         how many captures in a row it follows after that
   const LEVELS = {
-    500: {
-      looksAhead: 0.68,  // chance per turn of checking the opponent's replies
-      seesMate: 0.7,     // chance of spotting a mate in one
-      missesCapture: 0.15, // chance of overlooking each available capture
-      random: 0.05,      // chance of a completely aimless move
-      noise: 55,         // how fuzzy its judgement is, in centipawns
-    },
+    250: { looksAhead: 0.4, seesMate: 0.4, missesCapture: 0.3, random: 0.14, noise: 90, depth: 1, trades: 3 },
+    500: { looksAhead: 0.68, seesMate: 0.7, missesCapture: 0.15, random: 0.05, noise: 55, depth: 1, trades: 3 },
+    800: { looksAhead: 0.88, seesMate: 0.9, missesCapture: 0.06, random: 0.015, noise: 40, depth: 1, trades: 3 },
+    1100: { looksAhead: 0.96, seesMate: 1, missesCapture: 0.02, random: 0, noise: 32, depth: 1, trades: 8 },
+    1400: { looksAhead: 1, seesMate: 1, missesCapture: 0, random: 0, noise: 12, depth: 3, trades: 8 },
   };
+  const NODE_LIMIT = 60000; // keeps the slowest move short on phones
 
   // Small positional nudges from White's side; rank 0 is the 8th rank.
   function placementBonus(type, sq, endgame) {
@@ -31,26 +37,44 @@
     }
   }
 
+  // Signed value of every piece on every square, worked out once.
+  const TABLES = [false, true].map((endgame) => {
+    const table = {};
+    for (const t of 'pnbrqk') {
+      const white = new Array(128).fill(0);
+      const black = new Array(128).fill(0);
+      for (let sq = 0; sq < 120; sq++) {
+        if (sq & 0x88) continue;
+        white[sq] = VALUE[t] + placementBonus(t, sq, endgame);
+        black[(7 - (sq >> 4)) * 16 + (sq & 7)] = -white[sq];
+      }
+      table[t.toUpperCase()] = white;
+      table[t] = black;
+    }
+    return table;
+  });
+
   // Score from the point of view of the side to move.
   function evaluate(g) {
-    const pieces = [];
+    const [mid, end] = TABLES;
     let heavy = 0;
+    let midScore = 0;
+    let endScore = 0;
     for (let sq = 0; sq < 120; sq++) {
-      if (sq & 0x88 || !g.board[sq]) continue;
+      if (sq & 8) { sq += 7; continue; }
       const p = g.board[sq];
-      const t = p.toLowerCase();
-      pieces.push([p, t, sq]);
-      if (t !== 'p') heavy += VALUE[t];
+      if (!p) continue;
+      if (p !== 'p' && p !== 'P') heavy += VALUE[p.toLowerCase()];
+      midScore += mid[p][sq];
+      endScore += end[p][sq];
     }
-    const endgame = heavy < 2600;
-    let score = 0;
-    for (const [p, t, sq] of pieces) {
-      const white = Chess.colorOf(p) === 'w';
-      const v = VALUE[t] + placementBonus(t, white ? sq : (7 - (sq >> 4)) * 16 + (sq & 7), endgame);
-      score += white ? v : -v;
-    }
+    const score = heavy < 2600 ? endScore : midScore;
     return g.turn === 'w' ? score : -score;
   }
+
+  const captureOrder = (m) =>
+    (m.captured ? VALUE[m.captured.toLowerCase()] * 10 - VALUE[m.piece.toLowerCase()] + 10000 : 0) + (m.promo === 'q' ? 9000 : 0);
+  const byCapture = (a, b) => captureOrder(b) - captureOrder(a);
 
   // Follow captures for a few plies so trades are judged sensibly.
   function captures(g, alpha, beta, depth) {
@@ -58,15 +82,33 @@
     if (stand >= beta || depth === 0) return stand;
     alpha = Math.max(alpha, stand);
     const us = g.turn;
-    const list = g.pseudo().filter((m) => m.captured)
-      .sort((a, b) => VALUE[b.captured.toLowerCase()] - VALUE[a.captured.toLowerCase()]);
-    for (const m of list) {
+    for (const m of g.pseudo().filter((x) => x.captured).sort(byCapture)) {
       g.make(m);
       const score = g.inCheck(us) ? -Infinity : -captures(g, -beta, -alpha, depth - 1);
       g.unmake();
       if (score >= beta) return score;
       alpha = Math.max(alpha, score);
     }
+    return alpha;
+  }
+
+  let nodes = 0;
+  function search(g, depth, alpha, beta, ply, trades) {
+    nodes++;
+    if (depth === 0) return captures(g, alpha, beta, trades);
+    const us = g.turn;
+    let legal = false;
+    for (const m of g.pseudo().sort(byCapture)) {
+      g.make(m);
+      if (g.inCheck(us)) { g.unmake(); continue; }
+      legal = true;
+      const score = -search(g, depth - 1, -beta, -alpha, ply + 1, trades);
+      g.unmake();
+      if (score >= beta) return score;
+      alpha = Math.max(alpha, score);
+      if (nodes > NODE_LIMIT) return alpha;
+    }
+    if (!legal) return g.inCheck() ? ply - MATE : 0;
     return alpha;
   }
 
@@ -79,31 +121,40 @@
     const looksAhead = rng() < L.looksAhead;
     const seesMate = rng() < L.seesMate;
     const last = g.history.length ? g.history[g.history.length - 1].m : null;
-    let best = null;
-    let bestScore = -Infinity;
 
-    for (const m of moves) {
+    // Everything about a move that does not depend on search depth.
+    let list = moves.map((m) => {
       const recapture = last && last.captured && last.to === m.to;
-      const overlooked = m.captured && !recapture && rng() < L.missesCapture;
+      let bias = (rng() + rng() + rng() - 1.5) * 2 * L.noise;
+      if (m.captured && !recapture && rng() < L.missesCapture) bias -= 400;
       g.make(m);
-      const replies = g.moves().length;
-      let score;
-      if (!replies && g.inCheck()) score = seesMate ? MATE : 0;
-      else if (!replies) score = 0;
-      else {
-        score = looksAhead ? -captures(g, -Infinity, Infinity, 3) : -evaluate(g);
-        // Avoid shuffling back and forth when it is winning.
-        if (score > 150 && g.keys.includes(g.key())) score -= 120;
-      }
+      const over = !g.moves().length;
+      const mate = over && g.inCheck();
+      // Avoid shuffling back and forth when it is winning.
+      if (g.keys.includes(g.key()) && evaluate(g) < -150) bias -= 120;
       g.unmake();
-      if (overlooked) score -= 400;
-      score += (rng() + rng() + rng() - 1.5) * 2 * L.noise;
-      if (score > bestScore) {
-        bestScore = score;
-        best = m;
+      return { m, bias, fixed: mate && seesMate ? MATE : over ? 0 : null, total: 0 };
+    }).sort((a, b) => byCapture(a.m, b.m));
+
+    nodes = 0;
+    let best = list[0];
+    for (let depth = 1; depth <= L.depth; depth++) {
+      let top = null;
+      for (const e of list) {
+        if (e.fixed !== null) e.total = e.fixed + e.bias;
+        else {
+          g.make(e.m);
+          const floor = top ? top.total - e.bias : -Infinity;
+          e.total = e.bias + (looksAhead ? -search(g, depth - 1, -Infinity, -floor, 1, L.trades) : -evaluate(g));
+          g.unmake();
+        }
+        if (nodes > NODE_LIMIT) return best.m; // keep the last finished depth
+        if (!top || e.total > top.total) top = e;
       }
+      best = top;
+      list = [best, ...list.filter((e) => e !== best)]; // best first prunes more
     }
-    return best;
+    return best.m;
   }
 
   root.Bot = { pick, LEVELS };

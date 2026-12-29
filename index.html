@@ -22,17 +22,24 @@
   <aside class="panel">
     <section class="screen" id="screen-menu">
       <h1>Chess</h1>
-      <button class="btn primary" id="continue" hidden>Continue game</button>
-      <button class="btn primary" id="play">Play bot</button>
-      <button class="btn" id="open-settings">Settings</button>
+      <nav class="tiles" aria-label="Main menu">
+        <button class="tile" id="continue" hidden><span class="avatar" id="continue-avatar"></span><span><strong>Continue</strong><small id="continue-info"></small></span><svg class="go" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+        <button class="tile" id="play"><span class="avatar" id="play-avatar"></span><span><strong>Play a bot</strong><small id="play-info"></small></span><svg class="go" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+        <button class="tile" id="two"><span class="avatar pair" id="two-avatar"></span><span><strong>Two players</strong><small>Take turns on this screen</small></span><svg class="go" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+        <button class="tile" id="open-settings"><span class="avatar"><svg class="glyph" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></span><span><strong>Settings</strong><small>Board, sound and appearance</small></span><svg class="go" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      </nav>
+      <div class="ladder">
+        <p id="ladder-title"></p>
+        <div id="ladder"></div>
+      </div>
     </section>
 
     <section class="screen" id="screen-setup" hidden>
-      <header><button class="icon" data-back aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Play bot</h2></header>
-      <div class="opponent">
-        <span class="avatar" id="setup-avatar"></span>
-        <div><strong>Beginner</strong><p>500. Knows the rules, misses things.</p></div>
-      </div>
+      <header><button class="icon" data-back aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Play a bot</h2></header>
+      <fieldset class="field">
+        <legend>Opponent</legend>
+        <div class="bots" id="bots"></div>
+      </fieldset>
       <fieldset class="field">
         <legend>Play as</legend>
         <div class="segmented" id="color-choice">
@@ -76,7 +83,8 @@
       <header><button class="icon" data-back aria-label="Back to menu"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="status" aria-live="polite"></h2></header>
       <div class="over" id="over" hidden>
         <p id="over-reason"></p>
-        <button class="btn primary" id="rematch">New game</button>
+        <button class="btn primary" id="next" hidden></button>
+        <button class="btn" id="rematch">Rematch</button>
       </div>
       <ol class="moves" id="moves" aria-label="Moves"></ol>
       <div class="nav">
@@ -95,6 +103,7 @@
 </main>
 <script src="js/chess.js"></script>
 <script src="js/bot.js"></script>
+<script src="js/roster.js"></script>
 <script src="js/pieces.js"></script>
 <script src="js/app.js"></script>
 </body>
