@@ -1,19 +1,17 @@
-// Original flat piece set. Each drawing takes its fill and line colours from CSS.
+// Original piece set, 100 x 100. Fills come from the two gradients in index.html
+// and the line colours from CSS, so pieces can be drawn at any size.
 (function (root) {
-  const BASE = '<path d="M12.5 31.5c-1.6 1.6-2.2 4-2.2 7h24.4c0-3-.6-5.4-2.2-7z"/>';
+  const FOOT = 'M20 90c0-5 1.5-8 6-9.500h48c4.5 1.5 6 4.5 6 9.500z';
   const SHAPES = {
-    p: '<path d="M22.5 9a5.4 5.4 0 0 1 3.5 9.5c2.3.9 3.4 2.4 3.4 4h-3.1c.4 4.8 2.2 8 6.2 11 1.5 1 2 2.5 2 5h-24c0-2.5.5-4 2-5 4-3 5.8-6.2 6.2-11h-3.1c0-1.6 1.1-3.1 3.4-4A5.4 5.4 0 0 1 22.5 9z"/>',
-    r: '<path d="M11 8.5h5V12h4V8.5h5V12h4V8.5h5v7.5l-3.5 3v11.5l3 3H36v5H9v-5h2.5l3-3V19L11 16z"/><path class="line" d="M14.5 19h16M14.5 30.5h16"/>',
-    n: '<path d="M20.5 6.5l3 4C32 12.5 36 21 35.5 38.5h-22c0-6.5 3.5-9.5 7.5-13.5-2.5 1-4.5 1-6.5 2.5-1.5 1.5-3 2.5-5 1.5S7 26 8 24l6-9.5c.5-2.5 2-3.5 4-4.5z"/><circle class="dot" cx="17.8" cy="16.3" r="1.5"/><path class="line" d="M27 15.5c3.5 4 4.8 10 4.8 18.5"/>',
-    b: '<path d="M22.5 10.5c5 3.3 8 7.5 8 12 0 3-1.3 5.3-3.3 7.3l1 3.7c4.3 0 6.3 2 6.3 5h-24c0-3 2-5 6.3-5l1-3.7c-2-2-3.3-4.3-3.3-7.3 0-4.5 3-8.7 8-12z"/><circle cx="22.5" cy="8.3" r="2.6"/><path class="line" d="M17.8 29.8h9.4M22.5 16v8M18.5 20h8"/>',
-    q: '<path d="M9 14.5l6 8.5 1.5-12 6 11 6-11L30 23l6-8.5-3.5 17h-20z"/>' + BASE +
-      '<circle cx="8.7" cy="13" r="2.3"/><circle cx="16.5" cy="9" r="2.3"/><circle cx="28.5" cy="9" r="2.3"/><circle cx="36.3" cy="13" r="2.3"/>',
-    k: '<path class="cross" d="M22.5 5v10M18.8 8.5h7.4"/><path d="M22.5 17c2-3.7 5.3-4.9 8.3-4.4 4.2.7 6.7 4.2 6.2 8.4-.5 4-2.7 7-4.5 10.5h-20C10.7 28 8.5 25 8 21c-.5-4.2 2-7.7 6.2-8.4 3-.5 6.3.7 8.3 4.4z"/>' + BASE +
-      '<path class="line" d="M22.5 17v14.5"/>',
+    p: '<path d="M50 21a14.5 14.5 0 0 1 9.5 25.500c5 1.2 7.5 3.5 7.5 7h-7.500C60 65 64 74 72 80c4 3 5.5 5.5 5.5 10h-55c0-4.5 1.5-7 5.5-10 8-6 12-15 12.5-26.500H33c0-3.5 2.5-5.8 7.5-7A14.5 14.5 0 0 1 50 21z"/>',
+    r: '<path d="M25 18h11v7h8.500v-7h11v7H64v-7h11v17l-7 6.5 2.5 33.5 6 5.500V90h-53v-9.500l6-5.500L32 41.5 25 35z"/><path class="line" d="M32.5 41.500h35M30 74.500h40"/>',
+    n: '<path d="M45 12l6 8.500C70 24 80 41 79 90H26c0-16 8-22 17-31-6 2-10 2-14.5 5.5-3.5 3-7 5-11 2.500S14 58 17 53l12.5-20.500C31 26 34 23 39 20.500z"/><circle class="dot" cx="38.5" cy="35.5" r="3.2"/><path class="line" d="M58 31c9 9 12 23 12 43"/>',
+    b: '<path d="M50 26c11 8 18.5 17.5 18.5 28 0 6.5-3 12-7.5 16.500l2 7.500H70c4.5 1.5 7 5 7 12H23c0-7 2.5-10.5 7-12h7l2-7.500c-4.5-4.5-7.5-10-7.5-16.5 0-10.5 7.5-20 18.5-28z"/><circle cx="50" cy="19" r="6.5"/><path class="line" d="M38.5 69.500h23M54 37l-7 14"/>',
+    q: '<path d="M17 34l14 17 4-29 15 26 15-26 4 29 14-17-9 46.500H26z"/><path d="' + FOOT + '"/><circle cx="16" cy="30" r="5.5"/><circle cx="34" cy="19" r="5.5"/><circle cx="66" cy="19" r="5.5"/><circle cx="84" cy="30" r="5.5"/><path class="line" d="M30 68c13-4 27-4 40 0"/>',
+    k: '<path d="M46 8h8v7.500h7.500v8H54V33h-8v-9.500h-7.500v-8H46z"/><path d="M50 40c5-9 13-12 20-11 10 1.5 16 10 14.5 20C83 60 77 69 74 80.500H26C23 69 17 60 15.5 49 14 39 20 30.5 30 29c7-1 15 2 20 11z"/><path d="' + FOOT + '"/><path class="line" d="M50 41v27M30 68.500c13-4 27-4 40 0"/>',
   };
-
   root.pieceSVG = (p) => {
     const side = p === p.toUpperCase() ? 'white' : 'black';
-    return `<svg class="pc ${side}" viewBox="0 0 45 45" aria-hidden="true">${SHAPES[p.toLowerCase()]}</svg>`;
+    return `<svg class="pc ${side}" viewBox="0 0 100 100" aria-hidden="true">${SHAPES[p.toLowerCase()]}</svg>`;
   };
 })(self);

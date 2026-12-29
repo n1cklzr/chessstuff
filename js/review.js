@@ -93,9 +93,9 @@
     const recapture = !!(last && last.captured && last.to === m.to);
 
     const label = (() => {
-      if (book) return 'book';
       if (legal.length === 1) return 'forced';
       if (mates) return 'best';
+      if (book && loss <= 10) return 'book'; // known traps contain real blunders
       if (loss <= 2 && now >= 50 && second < 92 && !m.promo && sacrifice(g, m)) return 'brilliant';
       if (isBest) {
         const free = m.captured && exchange(g, m.to) >= 200;
@@ -153,33 +153,112 @@
     }
   }
 
-  // analyse(moves) -> [{ cp | mate, pv }] for the side to move, best first.
-  async function review(moves, analyse, book, onProgress = () => {}) {
-    const g = new Chess();
-    const lines = [];
+  /* ---------- Phases and an estimated rating ---------- */
+  const pieces = (g) => g.board.filter((p) => p && !/[pk]/i.test(p)).length;
+  const sparse = (g) => [0, 112].some((row) => g.board.slice(row, row + 8).filter((p) => p && (row ? p < 'a' : p > 'Z')).length < 4);
+
+  // Accuracy to playing strength, read off a table of typical games. When the
+  // players' ratings are known they count for half, as one game says little.
+  const TABLE = [[0, 100], [45, 200], [60, 500], [70, 900], [76, 1200], [82, 1550], [87, 1900], [91, 2200], [95, 2600], [98, 2900], [100, 3200]];
+  function gameRating(acc, rating) {
+    if (acc === null) return null;
+    const hi = TABLE.findIndex(([a]) => a >= acc);
+    const [a1, r1] = TABLE[Math.max(0, hi - 1)];
+    const [a2, r2] = TABLE[hi];
+    const raw = a1 === a2 ? r2 : r1 + ((acc - a1) / (a2 - a1)) * (r2 - r1);
+    return Math.max(100, Math.round((rating ? (raw + rating) / 2 : raw) / 50) * 50);
+  }
+  const phaseLabel = (acc) => (acc === null ? null : acc >= 95 ? 'best' : acc >= 88 ? 'excellent' : acc >= 78 ? 'good' : acc >= 68 ? 'inaccuracy' : acc >= 52 ? 'mistake' : 'blunder');
+
+  /* ---------- Reasons, in words the coach can use ---------- */
+  function reasons(g, m, line, next) {
+    const out = {};
+    const best = g.find(line[0].pv[0]);
+    if (line[0].mate > 0) out.mateIn = line[0].mate;
+    else if (best.captured && best.captured.toLowerCase() !== 'p' && exchange(g, best.to) >= 200) out.wins = best.captured.toLowerCase();
+    if (next) {
+      if (next[0].mate > 0) out.allowsMate = next[0].mate;
+      g.make(m);
+      const reply = g.find(next[0].pv[0]);
+      if (reply && reply.captured && reply.captured.toLowerCase() !== 'p' && exchange(g, reply.to) >= 200) {
+        out.loses = { piece: reply.captured.toLowerCase(), sq: Chess.squareName(reply.to), san: g.san(reply), moved: reply.to === m.to };
+      }
+      g.unmake();
+    }
+    return out;
+  }
+
+  const PIECE = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
+  // One or two sentences about a reviewed move, as plain text.
+  function explain(p) {
+    const { label, san, bestSan, why = {} } = p;
+    const instead = why.mateIn ? `${bestSan} would have forced checkmate in ${why.mateIn}.` : why.wins ? `${bestSan} would have won a ${PIECE[why.wins]}.` : `${bestSan} was better.`;
+    const cost = why.allowsMate ? `This lets your opponent force checkmate in ${why.allowsMate}.`
+      : why.loses ? `This leaves the ${PIECE[why.loses.piece]} on ${why.loses.sq} there for the taking with ${why.loses.san}.` : null;
+    switch (label) {
+      case 'brilliant': return 'You gave up material, and it works.';
+      case 'great': return 'The only move that keeps things this good.';
+      case 'best': return /#$/.test(san) ? 'Checkmate. It does not get better.' : why.mateIn ? `The quickest way: checkmate in ${why.mateIn}.` : why.wins ? `This wins a ${PIECE[why.wins]}.` : 'Exactly what the engine would play.';
+      case 'excellent': return `Nearly as strong as ${bestSan}.`;
+      case 'good': return `A solid move. ${instead}`;
+      case 'tricky': return 'Not the engine\'s choice, but there is only one good reply.';
+      case 'book': return 'A well-known opening move.';
+      case 'forced': return 'The only legal move.';
+      case 'inaccuracy': return cost && !why.allowsMate ? cost : `This gives away a little. ${instead}`;
+      case 'miss': return `Your opponent slipped, and this lets them off. ${instead}`;
+      case 'mistake': return `${cost || 'This makes your position clearly worse.'} ${instead}`;
+      default: return `${cost || 'This throws away most of your position.'} ${instead}`;
+    }
+  }
+
+  // analyse(moves, lane) -> [{ cp | mate, pv }] for the side to move, best first.
+  // `lanes` positions are looked at side by side.
+  async function review(moves, analyse, book, onProgress = () => {}, { fen, lanes = 1, ratings = {} } = {}) {
+    const g = new Chess(fen);
+    const open = []; // positions that still have a move to play
+    const stage = [];
+    let phase = 'opening';
     for (let i = 0; i <= moves.length; i++) {
-      lines.push(g.moves().length ? await analyse(moves.slice(0, i)) : null);
-      onProgress(i / moves.length);
+      if (pieces(g) <= 6) phase = 'endgame';
+      else if (phase === 'opening' && (pieces(g) <= 10 || sparse(g))) phase = 'middlegame';
+      stage.push(phase);
+      if (g.moves().length) open.push(i);
       if (i < moves.length) g.play(g.find(moves[i]));
     }
+    const lines = new Array(moves.length + 1).fill(null);
+    let done = 0;
+    let next = 0;
+    await Promise.all(Array.from({ length: lanes }, async (_, lane) => {
+      while (next < open.length) {
+        const i = open[next++];
+        lines[i] = await analyse(moves.slice(0, i), lane);
+        onProgress(++done / open.length);
+      }
+    }));
     learn(lines, moves);
-    const opening = book ? book(moves) : { name: null, depth: 0 };
-    const again = new Chess();
+    const opening = book && !fen ? book(moves) : { name: null, depth: 0 };
+    const again = new Chess(fen);
     const plies = [];
     let previous = null;
     moves.forEach((uci, i) => {
       const m = again.find(uci);
+      const white = again.turn === 'w';
       const r = classify(again, m, { before: lines[i], after: lines[i + 1], book: i < opening.depth, previous });
       const best = again.find(lines[i][0].pv[0]);
-      const white = i % 2 === 0;
-      plies.push({ ...r, uci, san: again.san(m), best: lines[i][0].pv, bestSan: again.san(best), white, score: white ? r.score : flip(r.score) });
+      plies.push({ ...r, uci, san: again.san(m), best: lines[i][0].pv, bestSan: again.san(best), white, phase: stage[i],
+        why: reasons(again, m, lines[i], lines[i + 1]), score: white ? r.score : flip(r.score) });
       previous = r.label;
       again.play(m);
     });
-    const side = (white) => gameAccuracy(plies.filter((p) => p.white === white).map((p) => accuracy(p.loss)));
-    return { plies, opening: opening.name, accuracy: { w: side(true), b: side(false) } };
+    const side = (white, part) => gameAccuracy(plies.filter((p) => p.white === white && (!part || p.phase === part)).map((p) => accuracy(p.loss)));
+    const acc = { w: side(true), b: side(false) };
+    const phases = {};
+    for (const part of ['opening', 'middlegame', 'endgame']) phases[part] = { w: phaseLabel(side(true, part)), b: phaseLabel(side(false, part)) };
+    const first = lines[0] ? (new Chess(fen).turn === 'w' ? lines[0][0] : flip(lines[0][0])) : { cp: 0 };
+    return { plies, start: first.mate === undefined ? { cp: first.cp } : { mate: first.mate }, opening: opening.name, accuracy: acc, phases,
+      rating: { w: gameRating(acc.w, ratings.w), b: gameRating(acc.b, ratings.b) } };
   }
 
-  root.Review = { LABELS, chances, flip, accuracy, gameAccuracy, exchange, sacrifice, learn, classify, openingBook, review };
+  root.Review = { LABELS, chances, flip, accuracy, gameAccuracy, exchange, sacrifice, learn, classify, openingBook, review, explain, reasons, gameRating };
   if (typeof module !== 'undefined') module.exports = root.Review;
 })(typeof self !== 'undefined' ? self : globalThis);

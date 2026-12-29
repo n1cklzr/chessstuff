@@ -59,7 +59,7 @@
   };
 
   const wrap = (bg, body, size = '') => `<svg class="art" viewBox="0 0 64 64" aria-hidden="true"${size}><rect width="64" height="64" fill="${bg}"/>${body}</svg>`;
-  const escape = (s) => String(s).replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+  const escape = root.escapeHTML;
   const TINTS = ['#b4583c', '#3f7d4e', '#2f7f95', '#5a62b0', '#a2425c', '#8a6a2b', '#6b4c9a', '#4c6a80'];
 
   // Real people get a plain monogram rather than a drawing of their face.
@@ -70,7 +70,6 @@
       `<text x="32" y="33" fill="#fff" font-size="${size}" font-weight="700" font-family="system-ui, sans-serif" text-anchor="middle" dominant-baseline="central">${escape(text)}</text>`);
   }
 
-  root.escapeHTML = escape;
-  root.portrait = (who) => (ART[who.id] ? wrap(...ART[who.id]) : monogram(who.mark || who.name[0].toUpperCase(), who.tint));
+  root.portrait = (who) => (ART[(who.id || '').replace(/^o-/, '')] && (/^o-|mittens|stockfish/.test(who.id)) ? wrap(...ART[who.id.replace(/^o-/, '')]) : who.look ? (who.art = who.art || wrap(...drawPerson(who.look))) : monogram(who.mark || who.name[0].toUpperCase(), who.tint));
   root.monogram = monogram;
 })(self);

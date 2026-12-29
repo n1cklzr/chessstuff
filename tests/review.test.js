@@ -81,3 +81,32 @@ test('a later look corrects an earlier guess', () => {
   assert.equal(lines[1][1].mate, -2);
   assert.equal(lines[0][0].cp, 20); // small differences are left alone
 });
+
+test('a review covers phases, reasons and several lanes', async () => {
+  // White hangs the queen on move 3; every position gets a scripted answer.
+  const moves = ['e2e4', 'e7e5', 'd1g4', 'd7d5', 'g4c8', 'd8c8'];
+  const best = { 0: [20, 'e2e4'], 1: [-20, 'e7e5'], 2: [30, 'g1f3'], 3: [150, 'd7d5'], 4: [-150, 'g4e2'], 5: [800, 'd8c8'], 6: [-800, 'g1f3'] };
+  const lanes = new Set();
+  const r = await R.review(moves, async (line, lane) => { lanes.add(lane); await null; return [cp(...best[line.length]), cp(best[line.length][0] - 30, 'a2a3')]; }, null, () => {}, { lanes: 3 });
+  assert.equal(lanes.size, 3);
+  assert.equal(r.plies[4].label, 'blunder');
+  assert.deepEqual(r.plies[4].why.loses, { piece: 'q', sq: 'c8', san: 'Qxc8', moved: true });
+  assert.match(R.explain(r.plies[4]), /queen on c8.*Qe2 was better/);
+  assert.equal(r.plies[0].phase, 'opening');
+  assert.ok(r.phases.opening.w && !r.phases.endgame.w);
+  assert.ok(r.rating.b > r.rating.w);
+});
+
+test('reviews work from a set position, with Black to move', async () => {
+  const fen = '6k1/5ppp/8/8/8/8/r7/6K1 b - - 0 1';
+  const r = await R.review(['a2a1'], async () => [{ mate: 1, pv: ['a2a1'] }, cp(500, 'g8f8')], null, () => {}, { fen });
+  assert.equal(r.plies[0].white, false);
+  assert.equal(r.accuracy.w, null);
+});
+
+test('a known trap is not excused as book', () => {
+  const g = new Chess();
+  const m = g.find('f2f3');
+  assert.equal(R.classify(g, m, { before: [cp(30, 'e2e4'), cp(25, 'd2d4')], after: [cp(20, 'e7e5'), cp(10, 'd7d5')], book: true }).label, 'book');
+  assert.equal(R.classify(g, m, { before: [cp(30, 'e2e4'), cp(25, 'd2d4')], after: [cp(500, 'e7e5'), cp(10, 'd7d5')], book: true }).label, 'blunder');
+});

@@ -14,6 +14,7 @@
   //                stopping on its own turn makes a bot blind to threats
   // trades         how many captures in a row it follows after that
   const LEVELS = {
+    100: { looksAhead: 0.12, seesMate: 0.15, missesCapture: 0.5, random: 0.38, noise: 130, depth: 1, trades: 3 },
     250: { looksAhead: 0.4, seesMate: 0.4, missesCapture: 0.3, random: 0.14, noise: 90, depth: 1, trades: 3 },
     500: { looksAhead: 0.68, seesMate: 0.7, missesCapture: 0.15, random: 0.05, noise: 55, depth: 1, trades: 3 },
     800: { looksAhead: 0.88, seesMate: 0.9, missesCapture: 0.06, random: 0.015, noise: 40, depth: 1, trades: 3 },
@@ -112,12 +113,12 @@
     return alpha;
   }
 
-  // Settings for any rating from 250 up, blended between the measured levels.
+  // Settings for any rating from 100 up, blended between the measured levels.
   function levelFor(rating) {
     if (LEVELS[rating]) return LEVELS[rating];
     if (rating > 1250) return LEVELS[1400];
-    const steps = [250, 500, 800, 1100];
-    const r = Math.max(250, Math.min(1100, rating));
+    const steps = [100, 250, 500, 800, 1100];
+    const r = Math.max(100, Math.min(1100, rating));
     const hi = steps.find((x) => x >= r);
     const lo = steps[Math.max(0, steps.indexOf(hi) - 1)];
     const t = hi === lo ? 0 : (r - lo) / (hi - lo);

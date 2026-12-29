@@ -1,250 +1,82 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark" data-board="green">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Chess Fun</title>
-<meta name="description" content="A free, simple chess game. Beat a cast of characters, set your own Stockfish level, or challenge friends.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%233f7d4e'/%3E%3Cg transform='translate%286 5%29 scale%28.82%29'%3E%3Cpath d='M32 6a13 13 0 0 1 8 23.3c5 2 8 5.2 8 9.700h-7c.8 6 3 10 8 13 2.500 1.500 3 4 3 7H12c0-3 .5-5.500 3-7 5-3 7.2-7 8-13h-7c0-4.500 3-7.700 8-9.700A13 13 0 0 1 32 6z' fill='%23fff'/%3E%3Cg fill='%232b5636'%3E%3Ccircle cx='27' cy='18' r='1.9'/%3E%3Ccircle cx='37' cy='18' r='1.9'/%3E%3C/g%3E%3Cpath d='M27 23c3 3 7 3 10 0' fill='none' stroke='%232b5636' stroke-width='2.2' stroke-linecap='round'/%3E%3C/g%3E%3C/svg%3E">
+<meta name="description" content="Play chess against 90 bots or real people on Lichess, review your games move by move, and solve puzzles. Free, in your browser.">
+<meta name="theme-color" content="#262522">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2381b64c'/%3E%3Cg transform='translate%286 5%29 scale%28.82%29'%3E%3Cpath d='M32 6a13 13 0 0 1 8 23.3c5 2 8 5.2 8 9.7h-7c.8 6 3 10 8 13 2.5 1.5 3 4 3 7H12c0-3 .5-5.5 3-7 5-3 7.2-7 8-13h-7c0-4.5 3-7.7 8-9.7A13 13 0 0 1 32 6z' fill='%23fff'/%3E%3Cg fill='%23456b2c'%3E%3Ccircle cx='27' cy='18' r='1.9'/%3E%3Ccircle cx='37' cy='18' r='1.9'/%3E%3C/g%3E%3Cpath d='M27 23c3 3 7 3 10 0' fill='none' stroke='%23456b2c' stroke-width='2.2' stroke-linecap='round'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preload" href="vendor/fonts/montserrat.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main class="app" data-screen="menu">
-  <section class="table" aria-label="Chess board">
-    <div class="player" id="player-top"></div>
-    <div class="board" id="board">
-      <div class="squares" id="squares"></div>
-      <div class="pieces" id="pieces"></div>
-      <svg class="marks" id="marks" viewBox="0 0 8 8" aria-hidden="true"></svg>
-      <div class="promo" id="promo" hidden></div>
-      <div class="evalbar" id="evalbar" hidden><span></span><b></b></div>
+<svg width="0" height="0" class="defs" aria-hidden="true">
+  <linearGradient id="pw" x2="0" y2="1"><stop offset=".45" stop-color="#fff"/><stop offset="1" stop-color="#d9d6d0"/></linearGradient>
+  <linearGradient id="pb" x2="0" y2="1"><stop offset=".1" stop-color="#6a6662"/><stop offset=".9" stop-color="#3d3a37"/></linearGradient>
+</svg>
+
+<header class="side">
+  <a class="brand" href="#home" aria-label="Chess Fun home"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6a13 13 0 0 1 8 23.3c5 2 8 5.2 8 9.7h-7c.8 6 3 10 8 13 2.5 1.5 3 4 3 7H12c0-3 .5-5.5 3-7 5-3 7.2-7 8-13h-7c0-4.5 3-7.7 8-9.7A13 13 0 0 1 32 6z" fill="#81b64c"/><g fill="#21201d"><circle cx="27" cy="18" r="1.9"/><circle cx="37" cy="18" r="1.9"/></g><path d="M27 23c3 3 7 3 10 0" fill="none" stroke="#21201d" stroke-width="2.2" stroke-linecap="round"/></svg><span>Chess Fun</span></a>
+  <nav aria-label="Main" id="nav">
+    <a href="#play" data-tab="play" data-icon="play"><span>Play</span><b class="count" id="play-count" hidden></b></a>
+    <a href="#puzzles" data-tab="puzzles" data-icon="puzzle"><span>Puzzles</span></a>
+    <a href="#analysis" data-tab="analysis" data-icon="review"><span>Review</span></a>
+    <a href="#watch" data-tab="watch" data-icon="watch"><span>Watch</span></a>
+    <a href="#friends" data-tab="friends" data-icon="friends"><span>Friends</span></a>
+  </nav>
+  <div class="side-end">
+    <div id="who"></div>
+    <button class="side-link" id="open-settings" data-icon="settings"><span>Settings</span></button>
+  </div>
+</header>
+
+<main id="main" data-layout="page">
+  <a id="resume" href="#game" hidden></a>
+  <section class="boardcol" aria-label="Chess board">
+    <div class="row" id="row-top"></div>
+    <div class="boardrow">
+      <div class="evalbar" id="evalbar" role="img" hidden><span></span><b></b></div>
+      <div class="board" id="board">
+        <div class="squares" id="squares"></div>
+        <div class="pieces" id="pieces"></div>
+        <svg class="overlay" id="overlay" viewBox="0 0 8 8" aria-hidden="true"></svg>
+        <div class="promo" id="promo" hidden></div>
+      </div>
     </div>
-    <div class="player" id="player-bottom"></div>
+    <div class="row" id="row-bottom"></div>
   </section>
-
-  <aside class="panel">
-    <section class="screen" id="screen-menu">
-      <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6a13 13 0 0 1 8 23.3c5 2 8 5.2 8 9.700h-7c.8 6 3 10 8 13 2.500 1.500 3 4 3 7H12c0-3 .5-5.500 3-7 5-3 7.2-7 8-13h-7c0-4.500 3-7.700 8-9.700A13 13 0 0 1 32 6z" fill="var(--accent)"/><g fill="var(--on-accent)"><circle cx="27" cy="18" r="1.9"/><circle cx="37" cy="18" r="1.9"/></g><path d="M27 23c3 3 7 3 10 0" fill="none" stroke="var(--on-accent)" stroke-width="2.2" stroke-linecap="round"/></svg>
-      <h1>Chess Fun</h1>
-      <nav aria-label="Main menu">
-        <button class="btn primary" id="continue" hidden>Continue game</button>
-        <button class="btn primary" id="play">Play bots</button>
-        <button class="btn" id="open-lichess">Play online <span class="count" id="li-count" hidden></span></button>
-        <button class="btn" id="open-friends">Friends <span class="count" id="friends-count" hidden></span></button>
-        <button class="btn" id="two">Two players</button>
-        <button class="btn" id="open-analysis">Analysis</button>
-        <button class="btn" id="open-settings">Settings</button>
-      </nav>
-    </section>
-
-    <section class="screen" id="screen-bots" hidden>
-      <header><button class="icon" data-back aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Play bots</h2></header>
-      <div class="choose">
-        <div class="lists">
-          <h3>Characters</h3>
-          <div class="cards" id="bots-characters"></div>
-          <h3>Stockfish</h3>
-          <div class="cards" id="bots-stockfish"></div>
-          <h3 id="creators-title">Creators</h3>
-          <div class="cards" id="bots-creators"></div>
-          <p class="fine">Creator bots are a fan tribute: Stockfish set to each person's chess.com blitz rating, up to its 3190 limit. They are not made or endorsed by the creators or by chess.com.</p>
-        </div>
-        <div class="pick">
-          <div class="pick-who">
-            <span class="avatar" id="pick-face"></span>
-            <div>
-              <p class="pick-title"><strong id="pick-name"></strong> <span class="rating" id="pick-rating"></span></p>
-              <p id="pick-about"></p>
-              <p id="pick-record"></p>
-            </div>
-          </div>
-          <div id="pick-custom" class="custom" hidden>
-            <label for="power">Strength <output id="power-value" for="power"></output></label>
-            <input type="range" id="power">
-            <fieldset class="field">
-              <legend>Thinking time</legend>
-              <div class="segmented">
-                <label><input type="radio" name="time" value="400"><span>Quick</span></label>
-                <label><input type="radio" name="time" value="1500"><span>Normal</span></label>
-                <label><input type="radio" name="time" value="5000"><span>Long</span></label>
-              </div>
-            </fieldset>
-          </div>
-          <fieldset class="field">
-            <legend>Play as</legend>
-            <div class="segmented" id="color-choice">
-              <label><input type="radio" name="color" value="w" checked><span>White</span></label>
-              <label><input type="radio" name="color" value="random"><span>Random</span></label>
-              <label><input type="radio" name="color" value="b"><span>Black</span></label>
-            </div>
-          </fieldset>
-          <button class="btn primary" id="start">Start game</button>
-        </div>
-      </div>
-    </section>
-
-    <section class="screen" id="screen-lichess" hidden>
-      <header><button class="icon" data-back aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Play online</h2></header>
-      <p class="note" id="li-note" role="status" hidden></p>
-      <div class="box" id="li-out">
-        <h3>Play real people on Lichess</h3>
-        <p>Lichess is a free chess site. Connect your account and play its members right here, with real ratings and clocks.</p>
-        <button class="btn primary" data-li="connect">Connect Lichess</button>
-        <p class="fine">You sign in on lichess.org, so this site never sees your password. No account yet? You can make a free one there. Not affiliated with Lichess.</p>
-      </div>
-      <div id="li-in" hidden>
-        <div class="box" id="li-me"></div>
-        <ul id="li-games"></ul>
-        <div class="box" id="li-seeking" hidden>
-          <p id="li-seeking-text" role="status"></p>
-          <progress aria-label="Searching"></progress>
-          <button class="btn" data-li="stop">Cancel</button>
-        </div>
-        <div id="li-form">
-          <div class="box">
-            <fieldset class="field"><legend>Minutes + seconds per move</legend><div class="segmented" id="li-times"></div></fieldset>
-            <div class="toggles"><label>Rated<input type="checkbox" id="li-rated" checked></label></div>
-            <button class="btn primary" data-li="seek" id="li-seek">Find an opponent</button>
-            <p class="fine" id="li-blitz" hidden>Lichess allows games this fast only against someone you challenge, or the computer.</p>
-          </div>
-          <form id="li-challenge" class="inline"><input id="li-name" aria-label="Lichess name" placeholder="Challenge a Lichess player" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="30"><button class="btn">Challenge</button></form>
-          <div class="inline"><label for="li-level">Lichess computer</label>
-            <select id="li-level"><option value="1">Level 1</option><option value="2">Level 2</option><option value="3" selected>Level 3</option><option value="4">Level 4</option><option value="5">Level 5</option><option value="6">Level 6</option><option value="7">Level 7</option><option value="8">Level 8</option></select>
-            <button class="btn" data-li="computer">Play</button></div>
-        </div>
-        <p class="fine">Fair play: analysis and bots are locked while you are in a Lichess game. Using an engine there gets accounts banned.</p>
-      </div>
-    </section>
-
-    <section class="screen" id="screen-friends" hidden>
-      <header><button class="icon" data-back aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Friends</h2></header>
-      <p class="note" id="friends-note" role="status" hidden></p>
-      <form id="signin" class="box">
-        <h3 id="sign-title"></h3>
-        <label>Name<input id="sign-name" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="16" required></label>
-        <label>Password<input id="sign-pass" type="password" minlength="8" maxlength="72" required></label>
-        <p class="fine" id="sign-hint">3 to 16 letters or numbers for the name, 8 or more characters for the password. We don't ask for an email, so a forgotten password can't be reset.</p>
-        <button class="btn primary" id="sign-go"></button>
-        <button class="btn plain" type="button" id="sign-swap"></button>
-      </form>
-      <div id="account" hidden>
-        <div class="box" id="friends-me"></div>
-        <form id="add-friend"><input id="add-name" aria-label="Friend's name" placeholder="Friend's name" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="16"><button class="btn primary">Add friend</button></form>
-        <div id="friends-list"></div>
-      </div>
-    </section>
-
-    <section class="screen" id="screen-settings" hidden>
-      <header><button class="icon" data-back aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Settings</h2></header>
-      <fieldset class="field">
-        <legend>Board</legend>
-        <div class="swatches">
-          <label><input type="radio" name="board" value="green"><span class="swatch" data-board="green"></span>Green</label>
-          <label><input type="radio" name="board" value="blue"><span class="swatch" data-board="blue"></span>Blue</label>
-          <label><input type="radio" name="board" value="wood"><span class="swatch" data-board="wood"></span>Wood</label>
-          <label><input type="radio" name="board" value="gray"><span class="swatch" data-board="gray"></span>Gray</label>
-        </div>
-      </fieldset>
-      <fieldset class="field">
-        <legend>Appearance</legend>
-        <div class="segmented">
-          <label><input type="radio" name="theme" value="system"><span>System</span></label>
-          <label><input type="radio" name="theme" value="light"><span>Light</span></label>
-          <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
-        </div>
-      </fieldset>
-      <div class="toggles">
-        <label>Sound<input type="checkbox" name="sound"></label>
-        <label>Show legal moves<input type="checkbox" name="hints"></label>
-        <label>Coordinates<input type="checkbox" name="coords"></label>
-        <label>Animate pieces<input type="checkbox" name="animate"></label>
-        <label>Always promote to queen<input type="checkbox" name="autoQueen"></label>
-      </div>
-    </section>
-
-    <section class="screen" id="screen-game" hidden>
-      <header><button class="icon" data-back aria-label="Leave game"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div aria-live="polite"><h2 id="status"></h2><p id="chat"></p></div></header>
-      <button class="btn primary" id="claim" hidden></button>
-      <div class="over" id="over" hidden>
-        <p id="over-reason"></p>
-        <button class="btn primary" id="next" hidden></button>
-        <button class="btn" id="review">Review game</button>
-        <button class="btn" id="rematch">Rematch</button>
-      </div>
-      <ol class="moves" id="moves" aria-label="Moves"></ol>
-      <div class="nav">
-        <button class="icon" id="nav-first" aria-label="First move"><svg viewBox="0 0 24 24"><path d="M18 5l-7 7 7 7M7 5v14"/></svg></button>
-        <button class="icon" id="nav-prev" aria-label="Previous move"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-        <button class="icon" id="nav-next" aria-label="Next move"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
-        <button class="icon" id="nav-last" aria-label="Latest move"><svg viewBox="0 0 24 24"><path d="M6 5l7 7-7 7M17 5v14"/></svg></button>
-      </div>
-      <div class="actions">
-        <button class="btn" id="undo">Undo</button>
-        <button class="btn" id="flip">Flip</button>
-        <button class="btn draw" id="draw">Draw</button>
-        <button class="btn resign" id="resign">Resign</button>
-      </div>
-    </section>
-
-    <section class="screen" id="screen-analysis" hidden>
-      <header><button class="icon" data-back aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div><h2 id="an-title"></h2><p id="an-opening"></p></div></header>
-      <div class="segmented" id="an-tabs">
-        <label><input type="radio" name="an-tab" value="report"><span>Report</span></label>
-        <label><input type="radio" name="an-tab" value="moves"><span>Moves</span></label>
-        <label><input type="radio" name="an-tab" value="games"><span>Games</span></label>
-      </div>
-      <p class="note" id="an-note" role="status" hidden></p>
-      <div class="an-page" id="an-report">
-        <div id="an-busy" hidden><p id="an-busy-text"></p><progress id="an-progress" max="1" value="0"></progress></div>
-        <div id="an-result" hidden>
-          <div class="accuracy" id="an-accuracy"></div>
-          <figure class="graph">
-            <svg id="an-graph" role="img" aria-label="Winning chances through the game"></svg>
-            <figcaption id="an-graph-text"></figcaption>
-          </figure>
-          <table class="counts"><thead><tr><th>Moves</th><th id="an-w"></th><th id="an-b"></th></tr></thead><tbody id="an-counts"></tbody></table>
-        </div>
-      </div>
-      <div class="an-page" id="an-moves">
-        <div class="coach" id="an-coach"></div>
-        <div class="lines" id="an-lines"></div>
-        <ol class="moves" id="an-list" aria-label="Moves"></ol>
-      </div>
-      <div class="an-page" id="an-games">
-        <ul id="an-recent"></ul>
-        <form id="an-import">
-          <label for="an-pgn">Paste a game (PGN), for example from chess.com</label>
-          <textarea id="an-pgn" rows="4" spellcheck="false" placeholder="1. e4 e5 2. Nf3 Nc6"></textarea>
-          <button class="btn primary">Review this game</button>
-        </form>
-      </div>
-      <div class="nav">
-        <button class="icon" id="an-first" aria-label="First move"><svg viewBox="0 0 24 24"><path d="M18 5l-7 7 7 7M7 5v14"/></svg></button>
-        <button class="icon" id="an-prev" aria-label="Previous move"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-        <button class="icon" id="an-next" aria-label="Next move"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
-        <button class="icon" id="an-last" aria-label="Last move"><svg viewBox="0 0 24 24"><path d="M6 5l7 7-7 7M17 5v14"/></svg></button>
-        <button class="icon" id="an-flip" aria-label="Flip board"><svg viewBox="0 0 24 24"><path d="M7 4v15M3 15l4 4 4-4M17 20V5M13 9l4-4 4 4"/></svg></button>
-      </div>
-    </section>
-  </aside>
+  <aside class="panel" id="panel"></aside>
+  <section class="page" id="page"></section>
 </main>
-<div class="invite" id="locked" role="alert" hidden><strong id="locked-text"></strong><button class="btn small primary" id="locked-open">Go to game</button></div>
-<div class="invite" id="invite" role="status" hidden>
-  <strong id="invite-text"></strong>
-  <button class="btn small primary" id="invite-yes">Play</button>
-  <button class="btn small" id="invite-no">No</button>
-</div>
+
+<div id="toast" role="status" hidden></div>
+<dialog id="modal"></dialog>
+<dialog id="settings"><h2>Settings</h2><button class="icon x" data-close data-icon="close" aria-label="Close"></button><div class="body"></div></dialog>
+
+<script src="js/icons.js"></script>
+<script src="js/util.js"></script>
+<script src="js/settings.js"></script>
 <script src="js/chess.js"></script>
 <script src="js/bot.js"></script>
-<script src="js/roster.js"></script>
-<script src="js/pieces.js"></script>
-<script src="js/avatars.js"></script>
-<script src="js/engine.js"></script>
 <script src="js/review.js"></script>
-<script src="js/analysis.js"></script>
+<script src="js/pgn.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/pieces.js"></script>
+<script src="js/people.js"></script>
+<script src="js/originals.js"></script>
+<script src="js/roster.js"></script>
+<script src="js/avatars.js"></script>
+<script src="js/board.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/nav.js"></script>
 <script src="js/lichess.js"></script>
-<script src="js/net.js"></script>
-<script src="js/friends.js"></script>
+<script src="js/game.js"></script>
+<script src="js/play.js"></script>
+<script src="js/analysis.js"></script>
+<script src="js/puzzles.js"></script>
+<script src="js/watch.js"></script>
+<script src="js/social.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

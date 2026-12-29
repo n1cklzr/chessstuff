@@ -7,7 +7,7 @@ const Bot = require('../js/bot.js');
 
 // The ladder only means something if each bot beats the one before it.
 for (const [a, b, games] of [
-  [250, 'random', 20], [500, 250, 40], [800, 500, 40], [1100, 800, 40],
+  [100, 'random', 40], [250, 100, 40], [500, 250, 40], [800, 500, 40], [1100, 800, 40],
 ]) {
   test(`${a} beats ${b}`, () => {
     const score = match(a, b, games, seeded(7));
