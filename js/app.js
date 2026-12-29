@@ -705,7 +705,10 @@
         const res = await fetch(`https://api.chess.com/pub/player/${c.id}/stats`);
         const now = (await res.json()).chess_blitz?.last?.rating;
         if (Number.isInteger(now)) cache.list[c.id] = now;
-      } catch { /* keep the saved number */ }
+      } catch { // refused or offline: keep the saved numbers, retry in an hour
+        cache.at = Date.now() - 828e5;
+        break;
+      }
     }
     store.set('ratings', cache);
     apply();
