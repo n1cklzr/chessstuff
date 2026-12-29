@@ -93,12 +93,14 @@
     drawPanel();
   }
 
-  const title = () => (cur.kind === 'bot' ? (cur.bot === 'coach' ? 'Play Coach' : 'Play Bots') : cur.kind === 'pass' ? 'Pass & Play' : 'Play Online');
-  const headIcon = () => ({ bot: cur.bot === 'coach' ? 'coach' : 'bot', pass: 'handshake', lichess: 'bolt' }[cur.kind]);
+  const coached = () => /^coach\b/.test(cur.bot || '');
+  const title = () => (cur.kind === 'bot' ? (coached() ? 'Play Coach' : 'Play Bots') : cur.kind === 'pass' ? 'Pass & Play' : 'Play Online');
+  const headIcon = () => ({ bot: coached() ? 'coach' : 'bot', pass: 'handshake', lichess: 'bolt' }[cur.kind]);
 
   function drawPanel() {
     if (!$('g-moves')) return;
     const bot = cur.bot && findBot(cur.bot);
+    $('g-say').classList.toggle('coaching', coached());
     UI.put($('g-say'), bot ? `<span class="avatar">${UI.face({ bot: cur.bot })}</span><p class="bubble" role="status">${escapeHTML(cur.say || bot.hi)}</p>` : '');
     const name = cur.fen ? 'Custom position' : UI.openingName(moves());
     if (name) cur.opening = name;
@@ -243,9 +245,12 @@
         const book = !game.fen && UI.openingName(moves()) && ply <= 10 && inBook(ply);
         const r = Review.classify(g, m, { before, after, book, previous: null });
         game.labels[ply - 1] = r.label;
-        if (game.bot === 'coach') {
-          const san = game.sans[ply - 1];
-          game.say = `${san} ${UI.PHRASE[r.label]}. ${Review.explain({ ...r, san, bestSan: g.san(g.find(before[0].pv[0])), why: Review.reasons(g, m, before, after) })}`;
+        if (findBot(game.bot)?.coach) {
+          const plies = game.g.history.slice(0, ply).map((h, i) => ({ uci: uci(h.m), score: (game.scores || {})[i + 1] }));
+          Object.assign(plies[ply - 1], { label: r.label, loss: r.loss, best: before[0].pv, reply: after[0].pv[0], why: Review.reasons(g, m, before, after), score: game.scores[ply] });
+          const told = Insight.game(plies, { fen: game.fen, book: theory, start: (game.scores || {})[0] });
+          game.voice = game.voice || Coaches.speaker(Coaches.byId(findBot(game.bot).coach), game.id);
+          game.say = `${game.sans[ply - 1]} ${UI.PHRASE[r.label]}. ${game.voice.comment(told[ply - 1], game.me)}`;
         }
       }
     }
@@ -253,15 +258,17 @@
   }
   const inBook = (ply) => { const b = bookDepth(moves().slice(0, ply)); return b >= ply; };
   let bookDepth = () => 0;
+  let theory = null;
   fetchBook();
-  function fetchBook() { UI.loadBook().then((b) => { if (b) { bookDepth = (list) => b(list).depth; if (active()) draw(); } }); }
+  function fetchBook() { UI.loadBook().then((b) => { if (b) { theory = b; bookDepth = (list) => b(list).depth; if (active()) draw(); } }); }
 
   /* ---------- Bots ---------- */
   // Adaptive bots start from a stored level and lean with the game.
+  const levelOf = (bot) => (bot.coach ? 'coach' : bot.id); // all coaches share one
   function strength(bot) {
     if (cur.power) return cur.power;
     if (bot.group === 'adaptive' || bot.coach) {
-      const base = (store.get('adapt') || {})[bot.id] || bot.rating;
+      const base = (store.get('adapt') || {})[levelOf(bot)] || bot.rating;
       const lead = cur.g.board.reduce((n, p) => n + (p ? ({ p: 1, n: 3, b: 3, r: 5, q: 9 }[p.toLowerCase()] || 0) * (Chess.colorOf(p) === cur.me ? 1 : -1) : 0), 0);
       return Math.max(100, Math.min(3000, base + Math.max(-250, Math.min(250, lead * 50))));
     }
@@ -270,7 +277,7 @@
   function adapt(bot, score) {
     if (!(bot.group === 'adaptive' || bot.coach)) return;
     const all = store.get('adapt') || {};
-    all[bot.id] = Math.max(100, Math.min(3000, (all[bot.id] || bot.rating) + (score === 1 ? 100 : score === 0 ? -100 : 0)));
+    all[levelOf(bot)] = Math.max(100, Math.min(3000, (all[levelOf(bot)] || bot.rating) + (score === 1 ? 100 : score === 0 ? -100 : 0)));
     store.set('adapt', all);
   }
 
@@ -451,7 +458,7 @@
       case 'takeback-no': cur.backAsk = null; draw(); tell(Lichess.remote.takeback(t, false)); break;
       case 'claim': tell(Lichess.remote.claimWin(t)); break;
       case 'review': if (cur.saved) Analysis.open(cur.saved, { review: true }); break;
-      case 'new': Nav.go(cur.kind === 'bot' ? (cur.bot === 'coach' ? 'play/coach' : 'play/bots') : cur.kind === 'pass' ? 'play/pass' : 'play/online'); break;
+      case 'new': Nav.go(cur.kind === 'bot' ? (coached() ? 'play/coach' : 'play/bots') : cur.kind === 'pass' ? 'play/pass' : 'play/online'); break;
       case 'rematch': rematch(); break;
       default:
     }
@@ -489,7 +496,7 @@
     if (!(await free()) || !(await clearTable())) return;
     const bot = findBot(id);
     const me = color === 'random' ? any(['w', 'b']) : color[0];
-    const shown = power && power !== 'max' ? power : power === 'max' ? null : (bot.group === 'adaptive' || bot.coach) ? (store.get('adapt') || {})[id] || bot.rating : bot.rating;
+    const shown = power && power !== 'max' ? power : power === 'max' ? null : (bot.group === 'adaptive' || bot.coach) ? (store.get('adapt') || {})[levelOf(bot)] || bot.rating : bot.rating;
     const foe = { bot: id, name: bot.name, rating: shown, cc: bot.cc };
     const you = UI.me();
     begin(fresh({ kind: 'bot', id: newId(), at: Date.now(), bot: id, me, white: me === 'w' ? you : foe, black: me === 'w' ? foe : you, help: { ...NO_HELP, ...help }, crowns, power, think, tc, clock: clockFor(tc), fen, speed: 'bot',

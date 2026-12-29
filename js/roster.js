@@ -133,11 +133,8 @@ wei|Wei|2450|CN|calm||skin=light hair=side hc=black top=#1f6c66 glasses square m
     hi: ['Mew? Is this the game with the little horses?', 'Hehe. Hehehe. Hi.'], take: ['Mine now. Mew.', 'I put it under the sofa.', 'Oops. My paw slipped.'], ouch: ['You may keep that one. For now.', 'I let you have it. Did you wonder why?'],
     check: ['Boop.', 'Your king smells nervous.'], win: ['Purrrr. Again? You have so many games left.', 'Such a warm little king. Goodnight.'], lose: ['...Impossible. Do it again.'], none: ['A nap, then. For both of us.'] } }];
   const STOCKFISH = { id: 'stockfish', name: 'Stockfish', rating: 1500, custom: true, about: 'The real engine. Set it as strong as you like.', hi: 'Pick a strength. I will try to look surprised.' };
-  const COACH = { id: 'coach', name: 'Coach', rating: 1200, coach: true, about: 'Plays a little above your level and comments on every move.', look: 'skin=light hair=side hc=brown top=#5d8f3f wear=collar glasses mood=grin bg=#e6dfc9', style: {},
-    hi: "Let's play! I'll tell you how each move looks.", lines: { hi: ["Let's play! I'll tell you how each move looks."], win: ['Good fight. Open the review and we will go over it.'], lose: ['Excellent! That was your game from start to finish.'], none: ['A hard-earned draw.'] } };
 
   root.TALK = TALK;
-  root.COACH = COACH;
   root.STOCKFISH = STOCKFISH;
   root.CREATORS = CREATORS;
   root.BOT_GROUPS = [
@@ -149,6 +146,6 @@ wei|Wei|2450|CN|calm||skin=light hair=side hc=black top=#1f6c66 glasses square m
   ];
   // Where a name exists twice, the newer cast wins; old records point to the
   // originals through their own ids.
-  root.findBot = (id) => (id === 'coach' ? COACH : root.BOT_GROUPS.flatMap((g) => g.bots).find((b) => b.id === id));
+  root.findBot = (id) => (/^coach\b/.test(id) ? root.Coaches.asBot(root.Coaches.byId(id.slice(6)) || root.Coaches.current()) : root.BOT_GROUPS.flatMap((g) => g.bots).find((b) => b.id === id));
   root.LADDER = ['new', 'beginner', 'intermediate', 'advanced', 'master'].flatMap((id) => root.BOT_GROUPS.find((g) => g.id === id).bots);
 })(self);

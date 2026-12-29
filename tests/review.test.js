@@ -91,7 +91,6 @@ test('a review covers phases, reasons and several lanes', async () => {
   assert.equal(lanes.size, 3);
   assert.equal(r.plies[4].label, 'blunder');
   assert.deepEqual(r.plies[4].why.loses, { piece: 'q', sq: 'c8', san: 'Qxc8', moved: true });
-  assert.match(R.explain(r.plies[4]), /queen on c8.*Qe2 was better/);
   assert.equal(r.plies[0].phase, 'opening');
   assert.ok(r.phases.opening.w && !r.phases.endgame.w);
   assert.ok(r.rating.b > r.rating.w);

@@ -120,7 +120,7 @@
   // Openings are lines of moves; a game is "in book" while some line starts with it.
   function openingBook(text) {
     const lines = text.trim().split('\n').map((l) => l.split('\t'));
-    return (moves) => {
+    const look = (moves) => {
       const played = moves.join(',');
       let name = null;
       let longest = -1;
@@ -138,6 +138,22 @@
       }
       return { name, depth };
     };
+    // The best-known openings this position can still turn into.
+    look.future = (moves, now) => {
+      const cut = (t) => t.replace(/ (Accepted|Declined|Complex)\b.*/, '');
+      const played = moves.join(',') + ',';
+      const count = new Map();
+      const mine = now ? cut(now.split(':')[0]) : '';
+      const branch = now && now.includes(':') ? now.split(':')[1].split(',')[0].trim() : '';
+      for (const [line, title] of lines) {
+        if (!line.startsWith(played)) continue;
+        const [family, rest] = title.split(':');
+        const name = cut(family) !== mine ? cut(family) : rest ? cut(rest.split(',')[0].trim()) : '';
+        if (name && name !== branch && !/^King's (Pawn|Knight)|^Queen's Pawn|^(Normal|Modern Variations|Old|Classical|Central) /.test(name)) count.set(name, (count.get(name) || 0) + 1);
+      }
+      return [...count].filter(([, n]) => n > 2).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n]) => n);
+    };
+    return look;
   }
 
   // The look at the next position is one move deeper than this one's guess. Where
@@ -170,7 +186,7 @@
   }
   const phaseLabel = (acc) => (acc === null ? null : acc >= 95 ? 'best' : acc >= 88 ? 'excellent' : acc >= 78 ? 'good' : acc >= 68 ? 'inaccuracy' : acc >= 52 ? 'mistake' : 'blunder');
 
-  /* ---------- Reasons, in words the coach can use ---------- */
+  /* ---------- Reasons the coach can use ---------- */
   function reasons(g, m, line, next) {
     const out = {};
     const best = g.find(line[0].pv[0]);
@@ -186,29 +202,6 @@
       g.unmake();
     }
     return out;
-  }
-
-  const PIECE = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
-  // One or two sentences about a reviewed move, as plain text.
-  function explain(p) {
-    const { label, san, bestSan, why = {} } = p;
-    const instead = why.mateIn ? `${bestSan} would have forced checkmate in ${why.mateIn}.` : why.wins ? `${bestSan} would have won a ${PIECE[why.wins]}.` : `${bestSan} was better.`;
-    const cost = why.allowsMate ? `This lets your opponent force checkmate in ${why.allowsMate}.`
-      : why.loses ? `This leaves the ${PIECE[why.loses.piece]} on ${why.loses.sq} there for the taking with ${why.loses.san}.` : null;
-    switch (label) {
-      case 'brilliant': return 'You gave up material, and it works.';
-      case 'great': return 'The only move that keeps things this good.';
-      case 'best': return /#$/.test(san) ? 'Checkmate. It does not get better.' : why.mateIn ? `The quickest way: checkmate in ${why.mateIn}.` : why.wins ? `This wins a ${PIECE[why.wins]}.` : 'Exactly what the engine would play.';
-      case 'excellent': return `Nearly as strong as ${bestSan}.`;
-      case 'good': return `A solid move. ${instead}`;
-      case 'tricky': return 'Not the engine\'s choice, but there is only one good reply.';
-      case 'book': return 'A well-known opening move.';
-      case 'forced': return 'The only legal move.';
-      case 'inaccuracy': return cost && !why.allowsMate ? cost : `This gives away a little. ${instead}`;
-      case 'miss': return `Your opponent slipped, and this lets them off. ${instead}`;
-      case 'mistake': return `${cost || 'This makes your position clearly worse.'} ${instead}`;
-      default: return `${cost || 'This throws away most of your position.'} ${instead}`;
-    }
   }
 
   // analyse(moves, lane) -> [{ cp | mate, pv }] for the side to move, best first.
@@ -259,6 +252,6 @@
       rating: { w: gameRating(acc.w, ratings.w), b: gameRating(acc.b, ratings.b) } };
   }
 
-  root.Review = { LABELS, chances, flip, accuracy, gameAccuracy, exchange, sacrifice, learn, classify, openingBook, review, explain, reasons, gameRating };
+  root.Review = { LABELS, chances, flip, accuracy, gameAccuracy, exchange, sacrifice, learn, classify, openingBook, review, reasons, gameRating };
   if (typeof module !== 'undefined') module.exports = root.Review;
 })(typeof self !== 'undefined' ? self : globalThis);

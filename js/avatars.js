@@ -68,6 +68,6 @@
       `<text x="32" y="33" fill="#fff" font-size="${size}" font-weight="700" font-family="system-ui, sans-serif" text-anchor="middle" dominant-baseline="central">${escape(text)}</text>`);
   }
 
-  root.portrait = (who) => (ART[(who.id || '').replace(/^o-/, '')] && (/^o-|mittens|stockfish/.test(who.id)) ? wrap(...ART[who.id.replace(/^o-/, '')]) : who.look ? (who.art = who.art || wrap(...drawPerson(who.look))) : monogram(who.mark || who.name[0].toUpperCase(), who.tint));
+  root.portrait = (who) => (who.cat ? root.portrait(findBot('mittens')) : who.emblem ? wrap(...who.emblem) : ART[(who.id || '').replace(/^o-/, '')] && (/^o-|mittens|stockfish/.test(who.id)) ? wrap(...ART[who.id.replace(/^o-/, '')]) : who.look ? (who.art = who.art || wrap(...drawPerson(who.look))) : monogram(who.mark || who.name[0].toUpperCase(), who.tint));
   root.monogram = monogram;
 })(self);

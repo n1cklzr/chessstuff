@@ -212,7 +212,7 @@
   function drawPanel() {
     const el = $('panel');
     if (mode === 'working') {
-      el.innerHTML = `<header class="phead">${icon('review')}<h2>Game Review</h2></header><div class="say"><span class="avatar">${UI.face({ bot: 'coach' })}</span><p class="bubble">Give me a moment. I'm going through every move.</p></div>
+      el.innerHTML = `<header class="phead">${icon('review')}<h2>Game Review</h2></header><div class="say">${Coaches.avatar()}<p class="bubble">${escapeHTML(Coaches.current().wait)}</p></div>
         <div class="working"><progress id="a-progress" max="1" value="0" aria-label="Review progress"></progress><p><span id="a-percent">0%</span></p><button class="btn" data-do="skip">Skip to analysis</button></div>`;
     } else if (mode === 'summary') drawSummary(el);
     else {
@@ -287,18 +287,6 @@
   }
 
   /* ---------- Summary ---------- */
-  function remark() {
-    const mine = game.me;
-    if (!mine) return 'Here is how both sides played.';
-    const acc = review.accuracy[mine];
-    const count = (l) => review.plies.filter((p) => p.white === (mine === 'w') && p.label === l).length;
-    const won = game.winner === mine;
-    if (acc === null) return 'That was over before it began.';
-    if (count('brilliant')) return `You found ${count('brilliant') > 1 ? `${count('brilliant')} brilliant moves` : 'a brilliant move'}. Let me show you!`;
-    if (acc >= 90) return won ? 'Excellent game. Hardly a foot wrong.' : 'You played very well. Let us see where it turned.';
-    if (count('blunder') >= 3) return won ? 'You won, with a few scares on the way. Let us look at them.' : 'A few big slips decided this one. They are easy to fix.';
-    return won ? 'Nice win! Let us see what worked.' : game.winner === null ? 'A close fight. Let us find the chances you had.' : 'Good effort. Let us find the turning points.';
-  }
   function drawSummary(el) {
     const n = (l, w) => review.plies.filter((p) => p.label === l && p.white === w).length;
     const row = (l) => `<tr data-label="${l}"><th scope="row">${UI.NAMES[l]}</th><td>${n(l, true)}</td><td>${UI.badge(l)}</td><td>${n(l, false)}</td></tr>`;
@@ -307,7 +295,7 @@
     const acc = (v) => (v === null ? '-' : v.toFixed(1));
     const part = (k) => { const p = review.phases[k]; const b = (l) => (l ? `<span title="${UI.NAMES[l]}">${UI.badge(l)}<span class="sr">${UI.NAMES[l]}</span></span>` : '<span class="soft">-</span>'); return p.w || p.b ? `<tr><th scope="row">${k[0].toUpperCase() + k.slice(1)}</th><td>${b(p.w)}</td><td></td><td>${b(p.b)}</td></tr>` : ''; };
     el.innerHTML = `<header class="phead">${BACK}${icon('review')}<h2>Game Review</h2></header>
-      <div class="summary"><div class="say"><span class="avatar">${UI.face({ bot: 'coach' })}</span><p class="bubble">${escapeHTML(remark())}</p></div>
+      <div class="summary"><div class="say">${Coaches.avatar()}<p class="bubble">${escapeHTML(speech().summary)}</p></div>
       <div class="graph" id="a-graph">${graph()}</div>
       <table class="report"><thead><tr><th>Players</th>${['white', 'black'].map((c, i) => `<td class="${game.winner === c[0] ? 'won' : ''}"><span class="avatar">${UI.face(game[c])}</span><span class="who-name">${escapeHTML(game[c].name)}</span></td>${i ? '' : '<td></td>'}`).join('')}</tr>
         <tr><th>Accuracy</th><td><b class="acc w">${acc(review.accuracy.w)}</b></td><td></td><td><b class="acc b">${acc(review.accuracy.b)}</b></td></tr></thead>
@@ -338,7 +326,7 @@
       buttons = next;
     } else if (node.info) {
       label = node.label;
-      text = `<b>${UI.moveText(node.san, node.white)} ${UI.PHRASE[label]}</b>${escapeHTML(speak(Review.explain(node.info)))}`;
+      text = `<b>${UI.moveText(node.san, node.white)} ${UI.PHRASE[label]}</b>${escapeHTML(speech().lines[node.ply - 1])}`;
       chip = UI.scoreChip(node.score);
       const weak = !GOOD.includes(label);
       buttons = `${!node.info.isBest && label !== 'book' && label !== 'forced' ? `<button class="btn" data-do="best" aria-pressed="${showBest}">${icon('review')}Best</button>` : ''}${weak && !locked(node) ? `<button class="btn" data-do="retry">${icon('undo')}Retry</button>` : ''}${node.kids.length ? next : '<button class="btn green" data-do="summary">Finish</button>'}`;
@@ -348,14 +336,23 @@
       chip = UI.scoreChip(node.score);
       buttons = '<button class="btn green" data-do="main">Back to game</button>';
     }
-    UI.put(box, `<div class="say"><span class="avatar">${UI.face({ bot: 'coach' })}</span><div class="bubble" role="status">${label ? UI.badge(label) : ''}<p>${text}</p>${chip}</div></div><div class="row-btns">${buttons}</div>`);
+    UI.put(box, `<div class="say">${Coaches.avatar()}<div class="bubble" role="status">${label ? UI.badge(label) : ''}${chip}<p>${text}</p></div></div><div class="row-btns">${buttons}</div>`);
   }
-  // Comments are written to "you"; say so only for your own moves.
-  function speak(t) {
-    if (!game.me || (game.me === 'w') === node.white) return t;
-    return t.replace('You gave up material', 'They gave up material').replace('makes your position', 'makes their position').replace('most of your position', 'most of their position')
-      .replace('lets your opponent force', 'lets you force').replace('Your opponent slipped, and this lets them off', 'You slipped, and this lets you off');
+  // What the coach says about every move, worked out for the whole game at
+  // once so that nothing is said twice in a row.
+  let script = null;
+  function speech() {
+    const coach = Coaches.current();
+    if (!script || script.review !== review || script.coach !== coach) {
+      const voice = Coaches.speaker(coach, game.id);
+      const told = Insight.game(review.plies, { fen: game.fen, book: theory, start: review.start });
+      const numbers = mainLine().map((n) => n.no);
+      script = { review, coach, lines: told.map((it) => voice.comment(it, game.me)), summary: voice.summary(review, { ...game, numbers }) };
+    }
+    return script;
   }
+  let theory = null;
+  UI.loadBook().then((b) => { theory = b; script = null; });
 
   function startRetry() {
     retry = { node, state: 'ask' };
@@ -378,7 +375,7 @@
       const over = after.length ? null : after;
       const r = Review.classify(g, m, { before, after: over ? null : after, book: false, previous: null });
       const fine = GOOD.includes(r.label) || r.label === 'tricky';
-      retry = { ...mine, state: fine ? 'right' : 'wrong', text: fine ? `<strong>${escapeHTML(san)}</strong> works too. ${escapeHTML(n.info.bestSan)} was the engine's pick.` : `<strong>${escapeHTML(san)}</strong> ${UI.PHRASE[r.label]}. There is something better.` };
+      retry = { ...mine, state: fine ? 'right' : 'wrong', text: fine ? `<strong>${escapeHTML(san)}</strong> works too. The engine had another idea, but this is fine.` : `<strong>${escapeHTML(san)}</strong> ${UI.PHRASE[r.label]}. There is something better.` };
     } catch { retry = { ...mine, state: 'ask', text: 'The engine could not check that move. Try another.' }; draw(); return; }
     finishRetry(m);
   }
@@ -539,6 +536,7 @@
     },
     leave() { running++; if (mode === 'working' && started) mode = 'free'; retry = null; clearTimeout(lookTimer); Engine.quiet(); Board.cancel(); },
   });
+  Coaches.onChange(() => { if (here()) draw(); });
   Settings.onChange(() => { if (here()) { if ($('a-moves')) $('a-moves').lastHTML = null; draw(); } });
 
   function openBlank() { blank(); if (here()) Nav.again(); else Nav.go('analysis'); }

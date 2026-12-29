@@ -179,12 +179,16 @@
   Nav.add('play/coach', {
     layout: 'board', tab: 'play', title: 'Play Coach',
     enter(el) {
-      idle({ bot: 'coach', name: 'Coach' }, pref.color === 'black');
-      el.innerHTML = `${head('Play Coach', 'coach', 'play')}<div class="say"><span class="avatar">${UI.face({ bot: 'coach' })}</span><p class="bubble">${escapeHTML(COACH.hi)}</p></div><div class="pbody"><p>The coach adjusts to your level and comments on every move. Hints and takebacks are on.</p>${colorPicker(pref.color)}</div><footer><button class="btn green big">Play</button></footer>`;
-      el.onchange = (ev) => { keep('color', ev.target.value); idle({ bot: 'coach', name: 'Coach' }, pref.color === 'black'); };
-      el.onclick = (ev) => { if (ev.target.closest('.btn')) Game.startBot({ bot: 'coach', color: pref.color, help: ALL_HELP, crowns: 0 }); };
+      const who = Coaches.asBot(Coaches.current());
+      const wait = () => idle({ bot: who.id, name: who.name }, pref.color === 'black');
+      wait();
+      el.innerHTML = `${head('Play Coach', 'coach', 'play')}<div class="say">${Coaches.avatar()}<p class="bubble">${escapeHTML(who.hi)}</p></div><div class="pbody"><button class="btn wide" data-coach>${icon('coach')}Change coach</button><p>${escapeHTML(who.name)} adjusts to your level and comments on every move. Hints and takebacks are on.</p>${colorPicker(pref.color)}</div><footer><button class="btn green big">Play</button></footer>`;
+      el.onchange = (ev) => { keep('color', ev.target.value); wait(); };
+      el.onclick = (ev) => { if (ev.target.closest('.btn.green')) Game.startBot({ bot: who.id, color: pref.color, help: ALL_HELP, crowns: 0 }); };
     },
   });
+
+  Coaches.onChange(() => { if (Nav.at() === 'play/coach') Nav.again(); });
 
   /* ---------- Bots ---------- */
   const MODES = {

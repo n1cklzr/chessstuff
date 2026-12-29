@@ -34,6 +34,7 @@
       ${toggle('sound', 'Sounds')}${toggle('coords', 'Coordinates')}${toggle('hints', 'Show legal moves')}${toggle('highlight', 'Highlight last move')}
       ${toggle('animate', 'Animate pieces')}${toggle('premoves', 'Premoves')}${toggle('autoQueen', 'Always promote to queen')}${toggle('confirmResign', 'Confirm resignation and draw offers')}${toggle('chat', 'Chat in online games')}
     </div>
+    <button class="btn" type="button" data-coach>Choose your coach</button>
     <p class="fine">Chess Fun is a fan project. It is not affiliated with Chess.com or Lichess.</p>`;
   const listeners = [];
   box.querySelectorAll('input').forEach((el) => {
