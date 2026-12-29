@@ -9,6 +9,7 @@ browsers do not start background workers from `file://`.
 - `js/engine.js`: Stockfish in a worker, for everyone stronger
 - `js/roster.js`: names, ratings, lines and habits of every bot
 - `js/avatars.js`, `js/pieces.js`: drawings
+- `js/review.js`, `js/analysis.js`: move grading and the analysis page (openings: CC0, from lichess-org/chess-openings)
 - `js/net.js`, `js/friends.js`: accounts, friends, challenges
 - `js/app.js`: board, menus, settings and game flow
 - `tests/`: run with `node --test`

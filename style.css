@@ -99,6 +99,11 @@ button { cursor: pointer; }
 .pc .dot { fill: var(--pl); stroke: none; }
 .pc .cross { fill: none; stroke-width: 2.6; }
 
+.marks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6; overflow: visible; }
+.evalbar { position: absolute; top: 0; bottom: 0; left: -20px; width: 12px; border-radius: 4px; overflow: hidden; background: #3b3e43; box-shadow: 0 0 0 1px var(--line); }
+.evalbar span { position: absolute; left: 0; right: 0; bottom: 0; height: 50%; background: #fff; transition: height .25s; }
+.evalbar.flip span { bottom: auto; top: 0; }
+.evalbar b { position: absolute; clip-path: inset(50%); }
 .promo { position: absolute; inset: 0; z-index: 10; background: rgb(0 0 0 / .4); border-radius: 6px; }
 .promo button { position: absolute; width: 12.5%; height: 12.5%; padding: 0; border: 0; background: #f4f5f4; }
 .promo button:hover { background: #ffe58a; }
@@ -167,6 +172,57 @@ small { display: block; font-size: 14px; color: var(--muted); }
 .custom > label { display: flex; justify-content: space-between; font-size: 15px; color: var(--muted); }
 .custom output { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
 .custom input[type="range"] { width: 100%; height: 32px; accent-color: var(--accent); cursor: pointer; }
+
+/* Analysis */
+#screen-analysis { height: 100%; gap: 12px; }
+#an-opening { font-size: 14px; color: var(--muted); }
+#an-opening:empty { display: none; }
+.an-page { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+#an-moves { overflow: hidden; }
+#an-busy { margin: auto 0; display: grid; gap: 12px; text-align: center; }
+progress { width: 100%; height: 10px; accent-color: var(--accent); }
+#an-result { display: grid; gap: 16px; }
+.accuracy { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.accuracy div { padding: 10px 14px; border-radius: 10px; background: #fff; color: #1d211e; box-shadow: inset 0 0 0 1px var(--line); }
+.accuracy div + div { background: #3b3e43; color: #fff; }
+.accuracy strong { display: block; font-size: 28px; line-height: 1.2; font-weight: 650; font-variant-numeric: tabular-nums; }
+.accuracy span { font-size: 14px; }
+.graph { margin: 0; }
+.graph svg { display: block; width: 100%; height: 84px; border-radius: 8px; background: #3b3e43; cursor: pointer; touch-action: pan-y; }
+.graph figcaption { min-height: 22px; margin-top: 6px; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.counts { width: 100%; border-collapse: collapse; font-size: 15px; }
+.counts th { font-weight: 500; font-size: 14px; color: var(--muted); padding: 0 0 6px; max-width: 90px; overflow: hidden; text-overflow: ellipsis; }
+.counts th:first-child { text-align: left; }
+.counts td { padding: 0; border-top: 1px solid var(--line); text-align: center; font-variant-numeric: tabular-nums; }
+.counts td:first-child { text-align: left; }
+.counts .name { display: flex; align-items: center; gap: 10px; height: 34px; }
+.counts button { width: 100%; min-width: 48px; height: 34px; border: 0; border-radius: 6px; background: none; font-weight: 600; }
+.counts button:hover { background: var(--raised); }
+.counts .none { color: var(--muted); }
+.mark { width: 22px; height: 22px; flex: none; display: block; }
+.coach { flex: none; display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: 10px; background: var(--raised); min-height: 76px; }
+.coach .mark { width: 32px; height: 32px; }
+.coach > div { flex: 1; min-width: 0; }
+.coach strong { font-weight: 600; }
+.coach p { font-size: 15px; color: var(--muted); }
+.coach .btn { margin-top: 8px; background: var(--panel); }
+.lines { flex: none; display: grid; gap: 4px; min-height: 86px; align-content: start; }
+.lines button > * { pointer-events: none; }
+.lines button { display: flex; align-items: center; gap: 10px; width: 100%; height: 26px; padding: 0; border: 0; background: none; border-radius: 6px; text-align: left; font-size: 14px; }
+.lines button:hover { background: var(--raised); }
+.lines b { flex: none; width: 56px; text-align: center; border-radius: 4px; background: #fff; color: #1d211e; box-shadow: inset 0 0 0 1px var(--line); font-weight: 600; font-variant-numeric: tabular-nums; }
+.lines b.dark { background: #3b3e43; color: #fff; }
+.lines span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#an-list button { display: flex; align-items: center; gap: 6px; }
+#an-list .mark { width: 17px; height: 17px; }
+#an-recent { list-style: none; padding: 0; display: grid; gap: 6px; }
+#an-recent button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px; border: 0; border-radius: 10px; background: var(--raised); text-align: left; }
+#an-recent button:hover { background: var(--raised-hover); }
+#an-recent strong { display: block; font-weight: 600; }
+#an-import { display: grid; gap: 8px; }
+#an-import label { font-size: 15px; color: var(--muted); }
+#an-import textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); font: 16px/1.4 inherit; resize: vertical; }
+#screen-analysis .nav { grid-template-columns: repeat(5, 1fr); }
 
 /* Friends */
 #screen-friends { gap: 16px; }
@@ -264,6 +320,17 @@ small { display: block; font-size: 14px; color: var(--muted); }
   .moves { display: flex; flex: none; min-height: 36px; overflow: auto hidden; white-space: nowrap; }
   .moves li { display: flex; align-items: center; flex: none; }
   .moves .num { padding-left: 8px; }
+  #screen-analysis { gap: 8px; padding: 8px 14px 12px; height: auto; }
+  .app[data-screen="analysis"] { --size: min(100vw - 16px, 100dvh - 412px); }
+  .app[data-screen="analysis"] .board { margin-top: 12px; }
+  .app[data-screen="analysis"] .player { display: none; }
+  .lines { min-height: 56px; }
+  .lines button:nth-child(3) { display: none; }
+  #screen-analysis .nav { position: sticky; bottom: 0; background: var(--panel); }
+  .an-page { overflow: visible; }
+  .coach { min-height: 0; padding: 10px; }
+  .evalbar { top: -10px; bottom: auto; left: 0; right: 0; width: auto; height: 7px; }
+  .evalbar span, .evalbar.flip span { top: 0; bottom: 0; right: auto; height: auto; width: 50%; transition: width .25s; }
 }
 @media (prefers-reduced-motion: reduce) {
   .piece, .toggles input, .toggles input::after { transition: none; }

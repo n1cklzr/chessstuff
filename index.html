@@ -15,7 +15,9 @@
     <div class="board" id="board">
       <div class="squares" id="squares"></div>
       <div class="pieces" id="pieces"></div>
+      <svg class="marks" id="marks" viewBox="0 0 8 8" aria-hidden="true"></svg>
       <div class="promo" id="promo" hidden></div>
+      <div class="evalbar" id="evalbar" hidden><span></span><b></b></div>
     </div>
     <div class="player" id="player-bottom"></div>
   </section>
@@ -29,6 +31,7 @@
         <button class="btn primary" id="play">Play bots</button>
         <button class="btn" id="open-friends">Friends <span class="count" id="friends-count" hidden></span></button>
         <button class="btn" id="two">Two players</button>
+        <button class="btn" id="open-analysis">Analysis</button>
         <button class="btn" id="open-settings">Settings</button>
       </nav>
     </section>
@@ -130,6 +133,7 @@
       <div class="over" id="over" hidden>
         <p id="over-reason"></p>
         <button class="btn primary" id="next" hidden></button>
+        <button class="btn" id="review">Review game</button>
         <button class="btn" id="rematch">Rematch</button>
       </div>
       <ol class="moves" id="moves" aria-label="Moves"></ol>
@@ -146,6 +150,47 @@
         <button class="btn resign" id="resign">Resign</button>
       </div>
     </section>
+
+    <section class="screen" id="screen-analysis" hidden>
+      <header><button class="icon" data-back aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div><h2 id="an-title"></h2><p id="an-opening"></p></div></header>
+      <div class="segmented" id="an-tabs">
+        <label><input type="radio" name="an-tab" value="report"><span>Report</span></label>
+        <label><input type="radio" name="an-tab" value="moves"><span>Moves</span></label>
+        <label><input type="radio" name="an-tab" value="games"><span>Games</span></label>
+      </div>
+      <p class="note" id="an-note" role="status" hidden></p>
+      <div class="an-page" id="an-report">
+        <div id="an-busy" hidden><p id="an-busy-text"></p><progress id="an-progress" max="1" value="0"></progress></div>
+        <div id="an-result" hidden>
+          <div class="accuracy" id="an-accuracy"></div>
+          <figure class="graph">
+            <svg id="an-graph" role="img" aria-label="Winning chances through the game"></svg>
+            <figcaption id="an-graph-text"></figcaption>
+          </figure>
+          <table class="counts"><thead><tr><th>Moves</th><th id="an-w"></th><th id="an-b"></th></tr></thead><tbody id="an-counts"></tbody></table>
+        </div>
+      </div>
+      <div class="an-page" id="an-moves">
+        <div class="coach" id="an-coach"></div>
+        <div class="lines" id="an-lines"></div>
+        <ol class="moves" id="an-list" aria-label="Moves"></ol>
+      </div>
+      <div class="an-page" id="an-games">
+        <ul id="an-recent"></ul>
+        <form id="an-import">
+          <label for="an-pgn">Paste a game (PGN), for example from chess.com</label>
+          <textarea id="an-pgn" rows="4" spellcheck="false" placeholder="1. e4 e5 2. Nf3 Nc6"></textarea>
+          <button class="btn primary">Review this game</button>
+        </form>
+      </div>
+      <div class="nav">
+        <button class="icon" id="an-first" aria-label="First move"><svg viewBox="0 0 24 24"><path d="M18 5l-7 7 7 7M7 5v14"/></svg></button>
+        <button class="icon" id="an-prev" aria-label="Previous move"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <button class="icon" id="an-next" aria-label="Next move"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+        <button class="icon" id="an-last" aria-label="Last move"><svg viewBox="0 0 24 24"><path d="M6 5l7 7-7 7M17 5v14"/></svg></button>
+        <button class="icon" id="an-flip" aria-label="Flip board"><svg viewBox="0 0 24 24"><path d="M7 4v15M3 15l4 4 4-4M17 20V5M13 9l4-4 4 4"/></svg></button>
+      </div>
+    </section>
   </aside>
 </main>
 <div class="invite" id="invite" role="status" hidden>
@@ -159,6 +204,8 @@
 <script src="js/pieces.js"></script>
 <script src="js/avatars.js"></script>
 <script src="js/engine.js"></script>
+<script src="js/review.js"></script>
+<script src="js/analysis.js"></script>
 <script src="js/net.js"></script>
 <script src="js/friends.js"></script>
 <script src="js/app.js"></script>

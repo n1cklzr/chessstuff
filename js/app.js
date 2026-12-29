@@ -83,10 +83,13 @@
   let botTimer = 0;
   let foe = null;       // a bot, an online friend, or null for two players here
 
-  const turnOwner = () => (foe ? me : game.turn); // whose pieces may be moved
+  // The analysis page borrows the board: it supplies what to show and takes moves.
+  let viewer = null;
+  const current = () => (viewer ? viewer.game() : game);
+  const turnOwner = () => (viewer ? current().turn : foe ? me : game.turn); // whose pieces may be moved
   const inGame = () => app.dataset.screen === 'game';
   const live = () => view === boards.length - 1;
-  const canMove = () => inGame() && playing && !result && live() && game.turn === turnOwner();
+  const canMove = () => (viewer ? app.dataset.screen === 'analysis' : inGame() && playing && !result && live() && game.turn === turnOwner());
 
   /* ---------- Results against each bot ---------- */
   const OLD_IDS = { 250: 'pip', 500: 'milo', 800: 'nora', 1100: 'otto', 1400: 'vera' }; // from the first version
@@ -112,6 +115,7 @@
 
   // What the board shows: the game, or a still board behind the settings.
   function shown() {
+    if (viewer) return viewer.shown();
     const you = { name: 'You' };
     const side = (c) => (!foe ? { name: c === 'w' ? 'White' : 'Black' } : c === me ? you : foe);
     return { board: boards[view], last: view ? game.history[view - 1].m : null, san: sans[view - 1], ply: view, w: side('w'), b: side('b') };
@@ -270,6 +274,7 @@
     $('chat').textContent = notice || chat;
     $('chat').hidden = !(notice || chat);
     $('over').hidden = !result;
+    $('review').hidden = game.history.length < 2;
     if (result) $('over-reason').textContent = `By ${result.reason}.`;
 
     const online = !!(foe && foe.online);
@@ -314,6 +319,7 @@
 
   /* ---------- Game flow ---------- */
   function newGame(opponent, color, moves = []) {
+    kept = false;
     closeLink();
     foe = opponent;
     chat = '';
@@ -344,6 +350,19 @@
     sans.push(game.san(m));
     game.play(m);
     boards.push(game.board.slice());
+  }
+
+  // Finished games stay on this device so they can be reviewed later.
+  let kept = false;
+  const recent = () => store.get('recent') || [];
+  function keepGame() {
+    if (kept || !result || result.void || game.history.length < 2) return;
+    kept = true;
+    const moves = uciMoves();
+    const list = recent().filter((g) => g.moves.join() !== moves.join());
+    const other = foe ? { id: foe.id, name: foe.name, rating: foe.rating } : null;
+    list.unshift({ at: Date.now(), me: foe ? me : null, foe: other, winner: result.winner, reason: result.reason, moves });
+    store.set('recent', list.slice(0, 30));
   }
 
   let saved = store.get('game'); // the unfinished game on this device
@@ -378,6 +397,7 @@
     selected = -1;
     legal = result ? [] : game.moves();
     save();
+    keepGame();
     draw();
     clearTimeout(botTimer);
     thinking++;
@@ -540,8 +560,9 @@
   function tryMove(to) {
     const options = legal.filter((m) => m.from === selected && m.to === to);
     if (!options.length) return false;
-    if (options.length === 1) commit(options[0]);
-    else if (settings.autoQueen) commit(options.find((m) => m.promo === 'q'));
+    const play = viewer ? viewer.play : commit;
+    if (options.length === 1) play(options[0]);
+    else if (settings.autoQueen) play(options.find((m) => m.promo === 'q'));
     else askPromotion(options, to);
     return true;
   }
@@ -553,11 +574,11 @@
     ['q', 'n', 'r', 'b'].forEach((t, i) => {
       const m = options.find((o) => o.promo === t);
       const b = document.createElement('button');
-      b.innerHTML = pieceSVG(game.turn === 'w' ? t.toUpperCase() : t);
+      b.innerHTML = pieceSVG(current().turn === 'w' ? t.toUpperCase() : t);
       b.setAttribute('aria-label', { q: 'Queen', n: 'Knight', r: 'Rook', b: 'Bishop' }[t]);
       b.style.left = x * 12.5 + '%';
       b.style.top = (y === 0 ? i : 7 - i) * 12.5 + '%';
-      b.addEventListener('click', () => { box.hidden = true; commit(m); });
+      b.addEventListener('click', () => { box.hidden = true; (viewer ? viewer.play : commit)(m); });
       box.append(b);
     });
     box.hidden = false;
@@ -574,7 +595,7 @@
     if (!canMove()) return;
     const sq = squareAt(ev);
     if (selected >= 0 && tryMove(sq)) return;
-    const p = game.board[sq];
+    const p = current().board[sq];
     if (!p || colorOf(p) !== turnOwner()) {
       selected = -1;
       drawMarks();
@@ -621,8 +642,13 @@
 
   /* ---------- Screens ---------- */
   function go(screen) {
+    if (screen !== 'analysis' && viewer) {
+      viewer.close();
+      viewer = null;
+      flipped = me === 'b';
+    }
     app.dataset.screen = screen;
-    for (const s of ['menu', 'bots', 'friends', 'settings', 'game']) $('screen-' + s).hidden = s !== screen;
+    for (const s of ['menu', 'bots', 'friends', 'settings', 'game', 'analysis']) $('screen-' + s).hidden = s !== screen;
     if (screen === 'menu') $('continue').hidden = !saved;
     if (screen === 'bots') drawBots();
     if (screen === 'settings') drawBoard();
@@ -749,6 +775,15 @@
     if (foe && foe.online) { Friends.challenge(foe.name); toMenu(); return; }
     newGame(foe, foe ? other(me) : 'w');
   });
+  $('review').addEventListener('click', () => {
+    const g = recent()[0];
+    const moves = uciMoves();
+    const here = g && g.moves.join() === moves.join() ? g
+      : { me: foe ? me : null, foe: foe && { id: foe.id, name: foe.name, rating: foe.rating }, winner: result.winner, reason: result.reason, moves };
+    closeLink();
+    Analysis.open(here);
+  });
+  $('open-analysis').addEventListener('click', () => Analysis.open(null));
   $('next').addEventListener('click', () => newGame(nextUp(foe), me));
   $('undo').addEventListener('click', undo);
   $('flip').addEventListener('click', () => {
@@ -761,12 +796,40 @@
   $('nav-next').addEventListener('click', () => show(view + 1));
   $('nav-last').addEventListener('click', () => show(boards.length - 1));
   addEventListener('keydown', (ev) => {
+    if (viewer && !ev.target.matches('input, textarea')) {
+      if (ev.key === 'ArrowLeft') viewer.step(-1);
+      else if (ev.key === 'ArrowRight') viewer.step(1);
+      return;
+    }
     if (!inGame() || ev.target.matches('input')) return;
     if (ev.key === 'ArrowLeft') show(view - 1);
     else if (ev.key === 'ArrowRight') show(view + 1);
     else if (ev.key === 'Escape') { cancelInput(); drawMarks(); }
   });
 
+  // The board, as the analysis page sees it.
+  self.Board = {
+    lend(v, flip) {
+      clearTimeout(botTimer);
+      thinking++;
+      cancelInput();
+      playing = false;
+      result = null;
+      flipped = flip;
+      viewer = v;
+      go('analysis');
+    },
+    draw() {
+      cancelInput();
+      legal = viewer.game().moves();
+      drawBoard();
+    },
+    flip() { flipped = !flipped; },
+    flipped: () => flipped,
+    cell: cellOf,
+    sound,
+    recent,
+  };
   self.Game = { startOnline, inGame, bots: () => record, keepBots: () => store.set('record', record) };
   applySettings();
   drawSquares();
