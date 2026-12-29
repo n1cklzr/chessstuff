@@ -25,6 +25,7 @@
   let events = null;          // the open event stream
   let seeking = null;         // { stop, text } while looking for a game
   const games = new Map();    // running games by id
+  const ended = new Set();    // games we saw finish: Lichess can list them a little longer
   const invites = new Map();  // challenges sent to us
   const TIMES = [[5, 3], [10, 0], [10, 5], [15, 10], [30, 0]];
   let time = 1;
@@ -154,7 +155,10 @@
         sent = null;
         openGame(g.gameId);
       }
-    } else if (ev.type === 'gameFinish') games.delete(ev.game.gameId);
+    } else if (ev.type === 'gameFinish') {
+      ended.add(ev.game.gameId);
+      games.delete(ev.game.gameId);
+    }
     else if (ev.type === 'challenge') {
       const c = ev.challenge;
       const toMe = c.direction ? c.direction === 'in' : account && c.challenger && c.challenger.id !== account.id;
@@ -286,7 +290,10 @@
     const over = !['created', 'started'].includes(s.status);
     const offer = s.wdraw ? 'w' : s.bdraw ? 'b' : null;
     t.over = over;
-    if (over) games.delete(t.id);
+    if (over) {
+      ended.add(t.id);
+      games.delete(t.id);
+    }
     Game.remote(t, {
       moves,
       failed: false,
@@ -311,15 +318,19 @@
   };
 
   /* ---------- Fair play ---------- */
-  // Is a Lichess game running? Unknown counts as yes if we last knew of one.
+  // The Lichess game still running, as { id, name }, or null. If Lichess cannot
+  // be asked, go by the games we know of.
   async function busy(realTimeOnly) {
-    if (!token) return false;
+    if (!token) return null;
+    let list;
     try {
-      const { nowPlaying } = await (await ask('/api/account/playing?nb=50')).json();
-      return nowPlaying.some((g) => !realTimeOnly || g.speed !== 'correspondence');
+      list = (await (await ask('/api/account/playing?nb=50')).json()).nowPlaying;
     } catch {
-      return games.size > 0 || !!(table && !table.over);
+      list = [...games.values()];
+      if (table && !table.over) list.push({ gameId: table.id });
     }
+    const g = list.find((x) => !ended.has(x.gameId) && !(realTimeOnly && x.speed === 'correspondence'));
+    return g ? { id: g.gameId, name: g.opponent?.username || 'your opponent' } : null;
   }
 
   /* ---------- Screen ---------- */
@@ -409,6 +420,7 @@
   root.Lichess = {
     remote,
     busy,
+    open: openGame,
     shown(name) {
       if (name !== screen) note('');
       screen = name;

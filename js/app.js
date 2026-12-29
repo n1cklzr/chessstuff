@@ -872,10 +872,19 @@
   }
 
   // Engine help during a Lichess game is cheating, so the engine stays shut.
+  let lockTimer = 0;
   async function unlessPlaying(realTimeOnly, then) {
-    if (await Lichess.busy(realTimeOnly)) {
+    const g = await Lichess.busy(realTimeOnly);
+    if (g) {
+      $('locked-text').textContent = `Your Lichess game against ${g.name} is still running. Finish it first: engine help there is cheating.`;
+      $('locked-open').onclick = () => {
+        $('locked').hidden = true;
+        go('lichess');
+        Lichess.open(g.id);
+      };
       $('locked').hidden = false;
-      setTimeout(() => { $('locked').hidden = true; }, 6000);
+      clearTimeout(lockTimer);
+      lockTimer = setTimeout(() => { $('locked').hidden = true; }, 12000);
     } else then();
   }
 
@@ -915,7 +924,7 @@
     const moves = uciMoves();
     const here = g && g.moves.join() === moves.join() ? g
       : { me: foe ? me : null, foe: foe && { id: foe.id, name: foe.name, rating: foe.rating }, winner: result.winner, reason: result.reason, moves };
-    unlessPlaying(false, () => { closeLink(); Analysis.open(here); });
+    unlessPlaying(true, () => { closeLink(); Analysis.open(here); });
   });
   $('open-analysis').addEventListener('click', () => unlessPlaying(false, () => Analysis.open(null)));
   $('open-lichess').addEventListener('click', () => go('lichess'));
@@ -966,7 +975,7 @@
     sound,
     recent,
   };
-  self.Game = { go, startRemote, remote: remoteState, startOnline, inGame, bots: () => record, keepBots: () => store.set('record', record) };
+  self.Game = { go, unlessPlaying, startRemote, remote: remoteState, startOnline, inGame, bots: () => record, keepBots: () => store.set('record', record) };
   applySettings();
   drawSquares();
   Friends.start();

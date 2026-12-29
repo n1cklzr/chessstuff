@@ -409,8 +409,10 @@
     ev.preventDefault();
     try {
       const g = readPGN($('an-pgn').value);
-      $('an-pgn').value = '';
-      open(g);
+      Game.unlessPlaying(false, () => {
+        $('an-pgn').value = '';
+        open(g);
+      });
     } catch (err) {
       note(err.message);
     }
