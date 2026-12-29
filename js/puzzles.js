@@ -103,7 +103,7 @@
     enter(el) {
       Play.idle();
       UI.rows(null, null, null);
-      const option = (href, ic, title, text, side) => `<a class="option" href="#${href}">${icon(ic)}<span><b>${title}</b><i>${text}</i></span><strong>${side}</strong></a>`;
+      const option = (href, ic, title, text, side) => `<a class="option" href="#${href}">${icon3(ic)}<span><b>${title}</b><i>${text}</i></span><strong>${side}</strong></a>`;
       el.innerHTML = `${Play.head('Puzzles', 'puzzle')}<div class="options">${option('puzzles/rated', 'puzzle', 'Solve Puzzles', 'Matched to your level', me.rating)}${option('puzzles/rush', 'bolt', 'Puzzle Rush', 'Solve as many as you can', Math.max(0, ...Object.values(me.rush)) || '')}${option('puzzles/daily', 'calendar', 'Daily Puzzle', 'A new one every day', me.daily[today()] ? icon('check') : '')}</div>
         <div class="pbody">${stats([[me.rating, 'Rating'], [me.best, 'Highest'], [me.solved, 'Solved']])}<p class="fine">Puzzles come from Lichess. Your puzzle rating is kept on this device.</p></div>`;
     },

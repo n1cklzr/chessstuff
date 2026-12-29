@@ -70,8 +70,30 @@
     node = at === 'end' ? n : tree;
     Board.flip(g.me === 'b');
     mode = wantReview && moves.length ? 'working' : 'free';
+    const kept = wantReview && moves.length && keptReview(game);
+    if (kept) apply(kept);
     if (Nav.at() === 'analysis') Nav.again();
     else Nav.go('analysis');
+  }
+
+  // Finished reviews are kept, so opening a game again is instant.
+  const KEEP = 40;
+  function keepReview(id, r) {
+    if (id === 'free') return;
+    const list = [id, ...(store.get('reviews') || []).filter((x) => x !== id)];
+    for (const old of list.slice(KEEP)) store.set('rv.' + old, null);
+    store.set('reviews', list.slice(0, KEEP));
+    store.set('rv.' + id, { ...r, plies: r.plies.map((p) => ({ ...p, best: p.best.slice(0, 6) })) });
+  }
+  function keptReview(g) {
+    const r = store.get('rv.' + g.id);
+    return r && r.plies.length === g.moves.length && r.plies.every((p, i) => p.uci === g.moves[i]) ? r : null;
+  }
+  function apply(r) {
+    review = r;
+    mainLine().forEach((n, i) => { n.info = r.plies[i]; n.label = r.plies[i].label; n.score = r.plies[i].score; });
+    tree.score = r.start;
+    mode = 'summary';
   }
 
   async function start() {
@@ -88,14 +110,12 @@
         return team.analyse(list, { depth: 15, time: 450, lines: 2, fen: g.fen }, lane);
       }, book, bar, { fen: g.fen, lanes: team.size, ratings: { w: g.white.rating, b: g.black.rating } });
       if (id !== running) return;
-      review = r;
-      mainLine().forEach((n, i) => { n.info = r.plies[i]; n.label = r.plies[i].label; n.score = r.plies[i].score; });
-      tree.score = r.start;
+      apply(r);
+      keepReview(g.id, r);
       const acc = store.get('accuracy') || {};
       const show = (v) => (v === null ? '-' : v.toFixed(1));
       acc[g.id] = { w: show(r.accuracy.w), b: show(r.accuracy.b) };
       store.set('accuracy', Object.fromEntries(Object.entries(acc).slice(-200)));
-      mode = 'summary';
       sound('start');
     } catch (err) {
       if (id !== running) return;
@@ -188,6 +208,7 @@
     UI.evalbar(s || undefined);
   }
 
+  const BACK = `<a class="icon" href="#review" aria-label="All games">${icon('back')}</a>`;
   function drawPanel() {
     const el = $('panel');
     if (mode === 'working') {
@@ -196,7 +217,7 @@
     } else if (mode === 'summary') drawSummary(el);
     else {
       const steps = mode === 'steps';
-      el.innerHTML = `<header class="phead">${steps ? `<button class="icon" data-do="summary" aria-label="Back to the summary">${icon('back')}</button>` : ''}${icon(steps ? 'review' : 'analysis')}<h2>${steps ? 'Game Review' : 'Analysis'}</h2>
+      el.innerHTML = `<header class="phead">${steps ? `<button class="icon" data-do="summary" aria-label="Back to the summary">${icon('back')}</button>` : BACK}${icon(steps ? 'review' : 'analysis')}<h2>${steps ? 'Game Review' : 'Analysis'}</h2>
           <label class="toggle small" title="Engine lines">Engine<input type="checkbox" name="engine" ${pref.engine ? 'checked' : ''}></label></header>
         ${steps ? '<div class="coach" id="a-coach"></div>' : ''}<div class="lines" id="a-lines"></div><p class="opening" id="a-opening"></p><div class="moves tree" id="a-moves"></div>
         ${review ? `<div class="graph small" id="a-graph">${graph()}</div>` : ''}
@@ -223,7 +244,8 @@
     const sides = (parent) => parent.kids.slice(1).map((s) => `<div class="var">${text(s, true)}</div>`).join('');
     const items = list.map((n) => ({ id: n.id, san: n.san, white: n.white, no: n.no, label: n.label, after: sides(n.parent) }));
     const over = game.winner !== undefined && list.length ? `<p class="outcome"><b>${game.winner === 'w' ? '1-0' : game.winner === 'b' ? '0-1' : '½-½'}</b></p>` : '';
-    UI.put(box, items.length ? UI.moveRows(items, node.id) + over : '<p class="soft hint-text">Play moves on the board, or load a game.</p>');
+    UI.put(box, items.length ? UI.moveRows(items, node.id) + over : `<p class="soft hint-text">Play moves on the board, or pick a game.</p>${UI.recent().length ? `<div class="pick-game" id="a-games">${UI.gameRows(UI.recent().slice(0, 12))}</div>` : ''}`);
+    if ($('a-games')) UI.bindRows($('a-games'), UI.recent().slice(0, 12));
     UI.follow(box);
     const name = game.fen ? 'Custom position' : UI.openingName(line(node)) || (node.ply ? game.opening : '') || '';
     UI.put($('a-opening'), name ? `${icon('book')}<span>${escapeHTML(name)}</span>` : '');
@@ -284,7 +306,7 @@
     if (n('tricky', true) + n('tricky', false)) main.splice(3, 0, 'tricky');
     const acc = (v) => (v === null ? '-' : v.toFixed(1));
     const part = (k) => { const p = review.phases[k]; const b = (l) => (l ? `<span title="${UI.NAMES[l]}">${UI.badge(l)}<span class="sr">${UI.NAMES[l]}</span></span>` : '<span class="soft">-</span>'); return p.w || p.b ? `<tr><th scope="row">${k[0].toUpperCase() + k.slice(1)}</th><td>${b(p.w)}</td><td></td><td>${b(p.b)}</td></tr>` : ''; };
-    el.innerHTML = `<header class="phead">${icon('review')}<h2>Game Review</h2></header>
+    el.innerHTML = `<header class="phead">${BACK}${icon('review')}<h2>Game Review</h2></header>
       <div class="summary"><div class="say"><span class="avatar">${UI.face({ bot: 'coach' })}</span><p class="bubble">${escapeHTML(remark())}</p></div>
       <div class="graph" id="a-graph">${graph()}</div>
       <table class="report"><thead><tr><th>Players</th>${['white', 'black'].map((c, i) => `<td class="${game.winner === c[0] ? 'won' : ''}"><span class="avatar">${UI.face(game[c])}</span><span class="who-name">${escapeHTML(game[c].name)}</span></td>${i ? '' : '<td></td>'}`).join('')}</tr>
@@ -519,5 +541,7 @@
   });
   Settings.onChange(() => { if (here()) { if ($('a-moves')) $('a-moves').lastHTML = null; draw(); } });
 
-  root.Analysis = { open, act, state: () => ({ mode, node, review, tree, retry }) };
+  function openBlank() { blank(); if (here()) Nav.again(); else Nav.go('analysis'); }
+
+  root.Analysis = { open, act, blank: openBlank, state: () => ({ mode, node, review, tree, retry }) };
 })(self);

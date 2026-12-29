@@ -40,7 +40,7 @@
     layout: 'board', tab: 'play', title: 'Play',
     enter(el) {
       idle();
-      const item = (href, ic, title, text, cls = '') => `<a class="option ${cls}" href="#${href}">${icon(ic)}<span><b>${title}</b><i>${text}</i></span></a>`;
+      const item = (href, ic, title, text, cls = '') => `<a class="option ${cls}" href="#${href}">${icon3(ic)}<span><b>${title}</b><i>${text}</i></span></a>`;
       el.innerHTML = `${head('Play Chess', 'play')}<div class="options">
         ${item('play/online', 'bolt', 'Play Online', 'Play a person of similar skill on Lichess', 'o-bolt')}
         ${item('play/bots', 'bot', 'Play Bots', 'Challenge a bot from Beginner to Master', 'o-bot')}

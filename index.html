@@ -11,19 +11,14 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<svg width="0" height="0" class="defs" aria-hidden="true">
-  <linearGradient id="pw" x2="0" y2="1"><stop offset=".45" stop-color="#fff"/><stop offset="1" stop-color="#d9d6d0"/></linearGradient>
-  <linearGradient id="pb" x2="0" y2="1"><stop offset=".1" stop-color="#6a6662"/><stop offset=".9" stop-color="#3d3a37"/></linearGradient>
-</svg>
-
 <header class="side">
   <a class="brand" href="#home" aria-label="Chess Fun home"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6a13 13 0 0 1 8 23.3c5 2 8 5.2 8 9.7h-7c.8 6 3 10 8 13 2.5 1.5 3 4 3 7H12c0-3 .5-5.5 3-7 5-3 7.2-7 8-13h-7c0-4.5 3-7.7 8-9.7A13 13 0 0 1 32 6z" fill="#81b64c"/><g fill="#21201d"><circle cx="27" cy="18" r="1.9"/><circle cx="37" cy="18" r="1.9"/></g><path d="M27 23c3 3 7 3 10 0" fill="none" stroke="#21201d" stroke-width="2.2" stroke-linecap="round"/></svg><span>Chess Fun</span></a>
   <nav aria-label="Main" id="nav">
-    <a href="#play" data-tab="play" data-icon="play"><span>Play</span><b class="count" id="play-count" hidden></b></a>
-    <a href="#puzzles" data-tab="puzzles" data-icon="puzzle"><span>Puzzles</span></a>
-    <a href="#analysis" data-tab="analysis" data-icon="review"><span>Review</span></a>
-    <a href="#watch" data-tab="watch" data-icon="watch"><span>Watch</span></a>
-    <a href="#friends" data-tab="friends" data-icon="friends"><span>Friends</span></a>
+    <div class="item"><a href="#play" data-tab="play" data-icon3="play"><span>Play</span><b class="count" id="play-count" hidden></b></a><div class="fly"><a href="#play/online" data-icon3="bolt"><span>Play Online</span></a><a href="#play/bots" data-icon3="bot"><span>Play Bots</span></a><a href="#play/coach" data-icon3="coach"><span>Play Coach</span></a><a href="#play/friend" data-icon3="handshake"><span>Play a Friend</span></a><a href="#play/pass" data-icon3="board"><span>Pass &amp; Play</span></a></div></div>
+    <div class="item"><a href="#puzzles" data-tab="puzzles" data-icon3="puzzle"><span>Puzzles</span></a><div class="fly"><a href="#puzzles/rated" data-icon3="puzzle"><span>Solve Puzzles</span></a><a href="#puzzles/rush" data-icon3="bolt"><span>Puzzle Rush</span></a><a href="#puzzles/daily" data-icon3="calendar"><span>Daily Puzzle</span></a></div></div>
+    <div class="item"><a href="#review" data-tab="analysis" data-icon3="review"><span>Review</span></a><div class="fly"><a href="#review" data-icon3="trophy"><span>My Games</span></a><a href="#analysis" data-icon3="analysis"><span>Analysis Board</span></a></div></div>
+    <div class="item"><a href="#watch" data-tab="watch" data-icon3="watch"><span>Watch</span></a><div class="fly"><a href="#watch/best" data-icon3="crown"><span>Top Rated</span></a><a href="#watch/bullet" data-icon3="bullet"><span>Bullet</span></a><a href="#watch/blitz" data-icon3="bolt"><span>Blitz</span></a><a href="#watch/rapid" data-icon3="clock"><span>Rapid</span></a></div></div>
+    <div class="item"><a href="#friends" data-tab="friends" data-icon3="friends"><span>Friends</span></a><div class="fly"><a href="#friends" data-icon3="friends"><span>My Friends</span></a><a href="#play/friend" data-icon3="handshake"><span>Challenge</span></a></div></div>
   </nav>
   <div class="side-end">
     <div id="who"></div>
@@ -77,6 +72,7 @@
 <script src="js/puzzles.js"></script>
 <script src="js/watch.js"></script>
 <script src="js/social.js"></script>
+<script src="js/history.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

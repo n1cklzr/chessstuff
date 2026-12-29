@@ -176,9 +176,9 @@
     let out = s.arrows.map((a) => arrow(a.uci, a.color || '#81b64c')).join('') + arrows.map((a) => arrow(a, '#ffaa00')).join('');
     if (s.badge) {
       const { x, y } = cellOf(s.badge.sq);
-      out += `<svg x="${Math.min(x + 0.72, 7.6)}" y="${Math.max(y - 0.2, -0.02)}" width=".44" height=".44" viewBox="0 0 24 24">${s.badge.svg}</svg>`;
+      out += `<svg class="pop" x="${Math.min(x + 0.72, 7.6)}" y="${Math.max(y - 0.2, -0.02)}" width=".44" height=".44" viewBox="0 0 24 24">${s.badge.svg}</svg>`;
     }
-    $('overlay').innerHTML = out;
+    if ($('overlay').lastHTML !== out) { $('overlay').lastHTML = out; $('overlay').innerHTML = out; }
   }
 
   function draw(still) {

@@ -51,7 +51,7 @@
   /* ---------- Sound: short synthesized wood taps ---------- */
   let audio;
   let noise;
-  function knock(at, { pitch = 190, bright = 1900, volume = 0.5, length = 0.06 }) {
+  function knock(at, { pitch = 150, bright = 1450, volume = 0.55, length = 0.07 }) {
     const click = audio.createBufferSource();
     const band = audio.createBiquadFilter();
     const loud = audio.createGain();
@@ -79,7 +79,7 @@
   }
   const SOUNDS = {
     move: (t) => knock(t, {}),
-    capture: (t) => { knock(t, { bright: 2600, volume: 0.6 }); knock(t + 0.045, { pitch: 140, bright: 1300, volume: 0.6 }); },
+    capture: (t) => { knock(t, { pitch: 210, bright: 2900, volume: 0.65, length: 0.05 }); knock(t + 0.035, { pitch: 115, bright: 1100, volume: 0.65 }); },
     castle: (t) => { knock(t, {}); knock(t + 0.11, { pitch: 170 }); },
     check: (t) => { knock(t, { bright: 2300 }); tone(t + 0.03, 780, 0.16, 0.16); },
     promote: (t) => { knock(t, {}); tone(t + 0.04, 520, 0.16, 0.1); tone(t + 0.12, 780, 0.16, 0.16); },

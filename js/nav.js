@@ -50,7 +50,7 @@
       const hash = '#' + path.split('/').map(encodeURIComponent).join('/');
       if (location.hash === hash) { show(); return; }
       if (replace) { history.replaceState(null, '', hash); show(); }
-      else location.hash = hash;
+      else { location.hash = hash; show(); } // at once, not when the browser gets round to it
     },
     // Draw the current page again from scratch.
     again() { const c = current; current = null; if (c && c.page.leave) c.page.leave(); show(); },

@@ -182,7 +182,7 @@
   const SPEED_ICON = { ultraBullet: 'bullet', bullet: 'bullet', blitz: 'bolt', rapid: 'clock', classical: 'clock', correspondence: 'sun', bot: 'bot', pass: 'handshake' };
   const recent = () => store.get('recent') || [];
   function keepGame(g) {
-    store.set('recent', [g, ...recent().filter((o) => o.id !== g.id)].slice(0, 60));
+    store.set('recent', [g, ...recent().filter((o) => o.id !== g.id)].slice(0, 200));
   }
   const result = (g) => (g.winner === 'w' ? ['1', '0'] : g.winner === 'b' ? ['0', '1'] : g.winner === null ? ['½', '½'] : ['', '']);
   function gameRows(list) {

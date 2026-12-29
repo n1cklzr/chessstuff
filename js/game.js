@@ -387,7 +387,7 @@
     const won = cur.me && cur.over.winner === cur.me;
     const side = (who, c) => `<div class="${cur.over.winner === c ? 'won' : ''}"><span class="avatar">${UI.face(who)}</span><b>${escapeHTML(who.name)}</b></div>`;
     const crowns = won && cur.crowns ? `<p class="crowns">${icon('crown').repeat(cur.crowns)}</p>` : '';
-    const box = UI.modal(`<header class="${won ? 'win' : ''}"><h2>${escapeHTML(v.head)}</h2><p>${escapeHTML(v.line)}</p></header>
+    const box = UI.modal(`<header class="${won ? 'win' : ''}">${won ? `<div class="confetti" aria-hidden="true">${Array.from({ length: 28 }, (_, i) => `<i style="left:${(i * 37) % 100}%;background:${['#fff', '#f7c631', '#26c2a3', '#ff7769', '#a9d4f5'][i % 5]};animation-delay:${(i % 9) * 0.09}s"></i>`).join('')}</div>` : ''}<h2>${escapeHTML(v.head)}</h2><p>${escapeHTML(v.line)}</p></header>
       <div class="versus">${side(cur.white, 'w')}<span class="score">${cur.over.void ? 'vs' : cur.over.winner === 'w' ? '1 - 0' : cur.over.winner === 'b' ? '0 - 1' : '½ - ½'}</span>${side(cur.black, 'b')}</div>${crowns}
       <p id="end-rating">${ratingLine()}</p>
       ${cur.saved ? '<button class="btn green big" data-act="review">Game Review</button>' : ''}
