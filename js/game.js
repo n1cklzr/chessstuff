@@ -287,9 +287,17 @@
     const power = strength(bot);
     const hurry = cur.clock ? Math.min(1, left(cur.g.turn) / 60000) : 1;
     let m = bot.habit && !cur.fen ? Bot.habit(bot.habit, cur.g) : null;
+    let show = null; // what a brilliant-seeker thinks of its own move
     if (!m && (power === 'max' || power > 1400)) {
       try {
-        const best = await Engine.move(moves(), power, Math.max(60, (cur.think || (power === 'max' ? 1000 : 400)) * hurry), cur.fen);
+        if (bot.brilliant) {
+          Engine.quiet();
+          const list = moves();
+          show = await Brilliant.choose(cur.g, (o) => (alive() ? Engine.analyse(list, { ...o, fen: cur.fen }) : null),
+            () => (alive() ? Engine.move(list, bot.brilliant, Math.max(60, 300 * hurry), cur.fen) : null), hurry);
+          if (!alive()) return;
+        }
+        const best = show ? show.uci : await Engine.move(moves(), power, Math.max(60, (cur.think || (power === 'max' ? 1000 : 400)) * hurry), cur.fen);
         if (!alive()) return;
         m = cur.g.find(best);
       } catch {
@@ -303,15 +311,17 @@
     const color = cur.g.turn;
     forward(m);
     press(color);
-    chatter(bot, m);
+    if (show && show.kind === 'brilliant') cur.labels[cur.sans.length - 1] = 'brilliant';
+    chatter(bot, m, show);
     settle(m);
   }
 
-  function chatter(bot, m) {
+  function chatter(bot, m, show) {
     if (!bot.lines || bot.coach) return;
     const say = (k) => { if (bot.lines[k]) cur.say = any(bot.lines[k]); };
     const mine = cur.g.history[cur.g.history.length - 2];
-    if (cur.g.inCheck()) say('check');
+    if (show && show.kind !== 'plain') say(show.skipped ? 'skip' : show.kind);
+    else if (cur.g.inCheck()) say('check');
     else if (m.captured && m.captured.toLowerCase() !== 'p') say('take');
     else if (mine && mine.m.captured && mine.m.captured.toLowerCase() !== 'p' && !m.captured) say('ouch');
   }

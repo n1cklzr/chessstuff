@@ -82,7 +82,7 @@
     }
 
     // Full strength: the best few lines, scored for the side to move.
-    analyse(moves, { depth = 14, time = 350, lines = 2, fen, onUpdate, stale = () => false } = {}) {
+    analyse(moves, { depth = 14, time = 350, lines = 2, fen, only, onUpdate, stale = () => false } = {}) {
       return this.queue(async () => {
         if (stale()) return null;
         this.post('setoption name UCI_LimitStrength value false');
@@ -99,7 +99,7 @@
         worker.addEventListener('message', read);
         try {
           const done = this.waitFor((s) => s.startsWith('bestmove'), time + 20000);
-          this.post(`go depth ${depth} movetime ${time}`);
+          this.post(`go depth ${depth} movetime ${time}${only ? ` searchmoves ${only.join(' ')}` : ''}`);
           await done;
         } finally {
           worker.removeEventListener('message', read);

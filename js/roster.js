@@ -130,9 +130,16 @@ wei|Wei|2450|CN|calm||skin=light hair=side hc=black top=#1f6c66 glasses square m
     { id: 'hikaru', name: 'Hikaru', mark: 'HN', rating: 3401, cc: 'US', tint: '#a33b32', about: 'Hikaru Nakamura, GM and streamer.' },
   ];
 
-  const CATS = [{ id: 'mittens', name: 'Mittens', rating: 1, power: 'max', about: 'Just a tiny kitten. Please go easy on her.', hi: 'Mew? Is this the game with the little horses?', lines: {
+  const SPECIALS = [{ id: 'mittens', name: 'Mittens', rating: 1, power: 'max', about: 'Just a tiny kitten. Please go easy on her.', hi: 'Mew? Is this the game with the little horses?', lines: {
     hi: ['Mew? Is this the game with the little horses?', 'Hehe. Hehehe. Hi.'], take: ['Mine now. Mew.', 'I put it under the sofa.', 'Oops. My paw slipped.'], ouch: ['You may keep that one. For now.', 'I let you have it. Did you wonder why?'],
-    check: ['Boop.', 'Your king smells nervous.'], win: ['Purrrr. Again? You have so many games left.', 'Such a warm little king. Goodnight.'], lose: ['...Impossible. Do it again.'], none: ['A nap, then. For both of us.'] } }];
+    check: ['Boop.', 'Your king smells nervous.'], win: ['Purrrr. Again? You have so many games left.', 'Such a warm little king. Goodnight.'], lose: ['...Impossible. Do it again.'], none: ['A nap, then. For both of us.'] } },
+  { id: 'sacalot', name: 'Sir Sacalot', rating: 1600, brilliant: 1900, about: 'Lives for brilliant moves. Will skip mate in 1 to give away a rook.', hi: 'I did not come here to win. I came here for the two exclamation marks.', lines: {
+    hi: ['I did not come here to win. I came here for the two exclamation marks.', 'My queen says goodbye in advance.'],
+    brilliant: ['BRILLIANT! Did you see that? Tell me you saw that!', 'Two exclamation marks. Frame it.', 'Take it. I dare you. It is art.', 'They will put this one on a poster!'],
+    gamble: ['Is it sound? Who cares. Is it beautiful? Yes.', 'A gift! No receipt.', 'My piece is hanging. On purpose. I think.', 'Pieces are only borrowed anyway.'],
+    skip: ['Mate in 1? Boring. Look at THIS!', 'I saw the checkmate. It lacked drama.', 'Yes, yes, that was mate. But this is a sacrifice!', 'Anyone can checkmate. Watch me give this away instead.'],
+    take: ['Material. How dull.', 'I will find a way to give it back.'], ouch: ['You took it! Wonderful! Now watch.', 'Exactly as I planned. Probably.'], check: ['Check! It would look better with a sacrifice.'],
+    win: ['I won? By accident, I assure you. Was it brilliant?'], lose: ['I lost, but did you see the sacrifices?'], none: ['Half a point, all of the glory.'] } }];
   const STOCKFISH = { id: 'stockfish', name: 'Stockfish', rating: 1500, custom: true, about: 'The real engine. Set it as strong as you like.', hi: 'Pick a strength. I will try to look surprised.' };
 
   root.TALK = TALK;
@@ -141,7 +148,7 @@ wei|Wei|2450|CN|calm||skin=light hair=side hc=black top=#1f6c66 glasses square m
   root.BOT_GROUPS = [
     ...GROUPS,
     { id: 'creators', name: 'Creators', note: 'A fan tribute: Stockfish set to each person\'s chess.com blitz rating, up to its 3190 limit. Not made or endorsed by them.', bots: CREATORS },
-    { id: 'cats', name: 'Cats', bots: CATS },
+    { id: 'cats', name: 'One of a Kind', bots: SPECIALS },
     { id: 'originals', name: 'Chess Fun Originals', bots: root.ORIGINALS },
     { id: 'engine', name: 'Engine', bots: [STOCKFISH] },
   ];
