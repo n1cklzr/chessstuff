@@ -260,7 +260,7 @@ progress { appearance: none; height: 8px; border: 0; border-radius: 4px; overflo
 .page-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; } .page-head h1 { display: flex; align-items: center; gap: 10px; } .page-head > div { display: flex; gap: 8px; } .page > .stat-row div { background: var(--panel); }
 .filters { display: flex; gap: 8px; flex-wrap: wrap; } .filters .search { flex: 1 1 200px; } .see-all { font-size: 13px; } h2.line { width: 100%; } .games .btn.small { white-space: nowrap; } .games tbody tr:hover .btn { background: var(--green); color: #fff; }
 .pick-game .wide { display: none; } .pick-game { padding: 0 8px; } .pick-game .gp b { max-width: 150px; }
-.pop { animation: pop .22s ease-out; transform-box: fill-box; transform-origin: center; } @keyframes pop { from { transform: scale(.2); } 70% { transform: scale(1.2); } }
+#overlay .pop { animation-name: appear; } @keyframes appear { from { opacity: 0; } } .pop { animation: pop .22s ease-out; transform-box: fill-box; transform-origin: center; } @keyframes pop { from { transform: scale(.2); } 70% { transform: scale(1.2); } }
 dialog[open] { animation: rise .18s ease-out; } @keyframes rise { from { opacity: 0; transform: translateY(14px) scale(.97); } }
 .end header { position: relative; overflow: hidden; } .end header > :not(.confetti) { position: relative; } .confetti { position: absolute; inset: 0; } .confetti i { position: absolute; top: -12px; width: 7px; height: 11px; border-radius: 1px; animation: fall 1.7s ease-in forwards; } @keyframes fall { to { transform: translateY(150px) rotate(520deg); opacity: .2; } }
 

@@ -139,7 +139,14 @@ wei|Wei|2450|CN|calm||skin=light hair=side hc=black top=#1f6c66 glasses square m
     gamble: ['Is it sound? Who cares. Is it beautiful? Yes.', 'A gift! No receipt.', 'My piece is hanging. On purpose. I think.', 'Pieces are only borrowed anyway.'],
     skip: ['Mate in 1? Boring. Look at THIS!', 'I saw the checkmate. It lacked drama.', 'Yes, yes, that was mate. But this is a sacrifice!', 'Anyone can checkmate. Watch me give this away instead.'],
     take: ['Material. How dull.', 'I will find a way to give it back.'], ouch: ['You took it! Wonderful! Now watch.', 'Exactly as I planned. Probably.'], check: ['Check! It would look better with a sacrifice.'],
-    win: ['I won? By accident, I assure you. Was it brilliant?'], lose: ['I lost, but did you see the sacrifices?'], none: ['Half a point, all of the glory.'] } }];
+    win: ['I won? By accident, I assure you. Was it brilliant?'], lose: ['I lost, but did you see the sacrifices?'], none: ['Half a point, all of the glory.'] } },
+  { id: 'genie', name: 'Genie', rating: 1000, gifts: true, about: 'Grants one wish: a brilliant move for you. Keeps arranging them until you find one.', hi: 'You have unlimited wishes, but they are all the same wish.', lines: {
+    hi: ['You have unlimited wishes, but they are all the same wish.', 'Rub the board gently. Brilliant moves come out.'],
+    gift: ['Psst. There is something brilliant here.', 'Your wish is granted. Look closely!', 'Poof! One brilliant move, hidden on this board.', 'Oops, how clumsy of me. *wink*', 'Think about giving something away here.'],
+    wow: ['BRILLIANT! I knew you had it in you!', 'Two exclamation marks, as ordered!', 'You found it! Magic!', 'Wish granted. Beautiful!'],
+    missed: ['There was a brilliant one there. No matter, I will make another.', 'So close! Your wish is still open.', 'Not quite the one I hid. Watch for the next.'],
+    take: ['I am only borrowing this.', 'You will not need that one.'], ouch: ['Yes, yes, take it. Part of the magic.', 'Enjoy! There is more in the lamp.'], check: ['Only a little check. Keep looking.'],
+    win: ['Oh no, I was not supposed to win. Again?'], lose: ['As you wished!'], none: ['Even magic needs a rest.'] } }];
   const STOCKFISH = { id: 'stockfish', name: 'Stockfish', rating: 1500, custom: true, about: 'The real engine. Set it as strong as you like.', hi: 'Pick a strength. I will try to look surprised.' };
 
   root.TALK = TALK;

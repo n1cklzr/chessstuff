@@ -83,7 +83,7 @@
       board: cur.boards[ply], last, turn: cur.g.turn, legal: can ? cur.g.moves() : [],
       movable: !can ? null : cur.kind === 'pass' ? 'both' : cur.me, premove: can && cur.kind !== 'pass', inCheck: can && cur.g.inCheck(),
       tint: label ? UI.tint(label) : null, badge: now && cur.hint && cur.hint.full && cur.hint.kind === 'brilliant' ? { sq: parse(cur.hint.uci.slice(2, 4)), svg: UI.badgeArt('brilliant') } : label && last ? { sq: last.to, svg: UI.badgeArt(label) } : null,
-      checked: now && cur.hint ? cur.hint.from : -1, arrows: now && cur.hint && cur.hint.full ? [{ uci: cur.hint.uci, color: cur.hint.kind && UI.tint('brilliant') }] : [],
+      checked: now && cur.hint ? cur.hint.from : -1, arrows: now && cur.hint && cur.hint.full ? [{ uci: cur.hint.uci, color: cur.hint.kind && cur.hint.kind !== 'plain' && UI.tint('brilliant') }] : [],
     });
     UI.rows(cur.white, cur.black, cur.boards[ply], { clocks: !!cur.clock });
     if (cur.clock) UI.clocks({ w: left('w'), b: left('b') }, cur.clock.running);
@@ -100,7 +100,7 @@
   function drawPanel() {
     if (!$('g-moves')) return;
     const bot = cur.bot && findBot(cur.bot);
-    $('g-say').classList.toggle('coaching', coached());
+    $('g-say').classList.toggle('coaching', coached() || !!(bot && bot.gifts)); // their words matter, so make room
     UI.put($('g-say'), bot ? `<span class="avatar">${UI.face({ bot: cur.bot })}</span><p class="bubble" role="status">${escapeHTML(cur.say || bot.hi)}</p>` : '');
     const name = cur.fen ? 'Custom position' : UI.openingName(moves());
     if (name) cur.opening = name;
@@ -130,7 +130,7 @@
     } else if (cur.kind === 'lichess') {
       main = `<div class="acts">${b('draw', 'draw', cur.drawAsk === 'you' ? 'Draw offered' : 'Draw', cur.drawAsk === 'you' || n < 2 ? 'disabled' : '')}${b('resign', n < 2 ? 'close' : 'flag', n < 2 ? 'Abort' : 'Resign')}${b('takeback', 'undo', cur.backAsk === 'you' ? 'Asked' : 'Takeback', cur.backAsk === 'you' || n < 2 ? 'disabled' : '')}</div>`;
     } else if (cur.kind === 'bot') {
-      main = `<div class="acts">${b('resign', 'flag', 'Resign')}${cur.help.hints ? b('hint', 'hint', cur.thinkingHint === 'hint' ? 'Thinking' : 'Hint', mineToMove() && !cur.thinkingHint ? '' : 'disabled') + b('brilliant', 'brilliant', cur.thinkingHint === 'brilliant' ? 'Hunting' : 'Brilliant', mineToMove() && !cur.thinkingHint ? 'title="A good move, a brilliant one if there is any"' : 'disabled') : ''}${cur.help.takebacks ? b('undo', 'undo', 'Undo', n > (cur.me === cur.first ? 0 : 1) ? '' : 'disabled') : ''}</div>`;
+      main = `<div class="acts">${b('resign', 'flag', 'Resign')}${cur.help.hints ? b('hint', 'hint', cur.thinkingHint === 'hint' ? 'Thinking' : 'Hint', mineToMove() && !cur.thinkingHint ? '' : 'disabled') + b('brilliant', 'brilliant', cur.thinkingHint === 'brilliant' ? 'Hunting' : 'Brilliant', mineToMove() && !cur.thinkingHint ? 'title="Hunts for a brilliant move, or a way to get one"' : 'disabled') : ''}${cur.help.takebacks ? b('undo', 'undo', 'Undo', n > (cur.me === cur.first ? 0 : 1) ? '' : 'disabled') : ''}</div>`;
     } else main = `<div class="acts">${b('resign', 'flag', 'Resign')}${b('agree', 'draw', 'Draw')}${b('undo', 'undo', 'Undo', n ? '' : 'disabled')}</div>`;
     const nav = (act, ic, text, off) => `<button class="icon" data-act="${act}" aria-label="${text}" ${off ? 'disabled' : ''}>${icon(ic)}</button>`;
     UI.put(box, `<div class="steps">${nav('first', 'first', 'First move', !at)}${nav('prev', 'prev', 'Previous move', !at)}${nav('next', 'next', 'Next move', at === n)}${nav('last', 'last', 'Last move', at === n)}${nav('flip', 'flip', 'Flip board')}</div>${main}`);
@@ -149,7 +149,7 @@
     else if (cur.backAsk === 'them') html = ask('Your opponent asks to take back a move.', 'takeback');
     else if (cur.gone) html = secs(cur.gone) ? `<span>Your opponent left. You can claim the win in ${secs(cur.gone)} s.</span>` : '<span>Your opponent left.</span><button class="btn small green" data-act="claim">Claim win</button>';
     else if (cur.firstMove && cur.sans.length < 2) html = `<span>${mineToMove() ? 'Make your first move' : 'Waiting for the first move'}: ${secs(cur.firstMove)} s</span>`;
-    else if (cur.hint && cur.hint.kind && cur.view === null) html = `${UI.badge(cur.hint.kind === 'brilliant' ? 'brilliant' : 'best')}<span>${FOUND[cur.hint.kind]}${cur.hint.full ? '' : ' Tap again to see it.'}</span>`;
+    else if (cur.hint && cur.hint.kind && cur.view === null) html = `${UI.badge({ brilliant: 'brilliant', setup: 'tricky', plain: 'best' }[cur.hint.kind])}<span>${huntNote(cur.hint)}</span>`;
     UI.put(box, html);
     box.hidden = !html;
   }
@@ -166,10 +166,17 @@
   function commit(m) {
     if (!cur || cur.over || !mineToMove()) return;
     const color = cur.g.turn;
+    const gift = cur.looks.get(`gift ${moves().join()}`);
     cur.hint = null;
     cur.view = null;
+    cur.missed = !!gift && gift !== uci(m);
     forward(m);
     press(color);
+    if (gift && !cur.missed) {
+      cur.labels[cur.sans.length - 1] = 'brilliant';
+      const { lines } = findBot(cur.bot);
+      cur.say = lines.wow[Math.floor(Math.random() * lines.wow.length)];
+    }
     if (cur.kind === 'lichess') {
       cur.pending = uci(m);
       cur.drawAsk = cur.drawAsk === 'them' ? null : cur.drawAsk;
@@ -245,7 +252,8 @@
         const m = g.find(uci(played));
         const book = !game.fen && UI.openingName(moves()) && ply <= 10 && inBook(ply);
         const r = Review.classify(g, m, { before, after, book, previous: null });
-        game.labels[ply - 1] = r.label;
+        const granted = game.labels[ply - 1] === 'brilliant';
+        if (!granted) game.labels[ply - 1] = r.label;
         if (findBot(game.bot)?.coach) {
           const plies = game.g.history.slice(0, ply).map((h, i) => ({ uci: uci(h.m), score: (game.scores || {})[i + 1] }));
           Object.assign(plies[ply - 1], { label: r.label, loss: r.loss, best: before[0].pv, reply: after[0].pv[0], why: Review.reasons(g, m, before, after), score: game.scores[ply] });
@@ -289,12 +297,18 @@
     const hurry = cur.clock ? Math.min(1, left(cur.g.turn) / 60000) : 1;
     let m = bot.habit && !cur.fen ? Bot.habit(bot.habit, cur.g) : null;
     let show = null; // what a brilliant-seeker thinks of its own move
-    if (!m && (power === 'max' || power > 1400)) {
+    if (!m && (power === 'max' || power > 1400 || bot.gifts)) {
       try {
+        const list = moves();
+        if (bot.gifts) {
+          Engine.quiet();
+          const fen = cur.fen;
+          show = await Brilliant.grant(new Chess(cur.g.fen()), (o, extra = []) => (alive() ? Engine.analyse([...list, ...extra], { ...o, fen }) : null), { hurry });
+          if (!alive()) return;
+        }
         if (bot.brilliant) {
           Engine.quiet();
-          const list = moves();
-          show = await Brilliant.choose(cur.g, (o) => (alive() ? Engine.analyse(list, { ...o, fen: cur.fen }) : null),
+          show = await Brilliant.choose(new Chess(cur.g.fen()), (o) => (alive() ? Engine.analyse(list, { ...o, fen: cur.fen }) : null),
             () => (alive() ? Engine.move(list, bot.brilliant, Math.max(60, 300 * hurry), cur.fen) : null), hurry);
           if (!alive()) return;
         }
@@ -313,6 +327,7 @@
     forward(m);
     press(color);
     if (show && show.kind === 'brilliant') cur.labels[cur.sans.length - 1] = 'brilliant';
+    if (show && show.gift) cur.looks.set(`gift ${moves().join()}`, show.gift);
     chatter(bot, m, show);
     settle(m);
   }
@@ -322,6 +337,7 @@
     const say = (k) => { if (bot.lines[k]) cur.say = any(bot.lines[k]); };
     const mine = cur.g.history[cur.g.history.length - 2];
     if (show && show.kind !== 'plain') say(show.skipped ? 'skip' : show.kind);
+    else if (cur.missed) say('missed');
     else if (cur.g.inCheck()) say('check');
     else if (m.captured && m.captured.toLowerCase() !== 'p') say('take');
     else if (mine && mine.m.captured && mine.m.captured.toLowerCase() !== 'p' && !m.captured) say('ouch');
@@ -344,11 +360,23 @@
     draw();
   }
 
-  // The second hint: hunts for a brilliant move, settles for a good one.
-  const FOUND = {
-    brilliant: 'There is a brilliant move here!', sacrifice: 'You can give something away here, and it works.',
-    setup: 'No brilliant yet, but this good move can set one up.', plain: 'No brilliant here. This is a good move.',
-  };
+  // The second hint: hunts for a brilliant move, or for a way to get one.
+  function huntNote(h) {
+    const more = h.full ? '' : ' Tap again to see it.';
+    if (h.kind === 'brilliant') return `There is a brilliant move here!${more}`;
+    if (h.kind === 'plain') return h.mate ? `No brilliant, but you have checkmate in 1.${more}` : `No brilliant within reach yet. Here is a good move.${more}`;
+    const odds = h.likely >= 0.6 ? 'Good chance it works.' : h.likely >= 0.25 ? 'Fair chance it works.' : 'A long shot.';
+    return `${h.costs >= 12 ? 'Bait! A bad move on purpose, to get a brilliant next.' : 'This can set up a brilliant next.'} ${odds}${h.mate ? ' You also have checkmate in 1.' : ''}${more}`;
+  }
+  // Its own engines, so it can look at many moves at once. Closed when idle.
+  let team = null;
+  let teamTimer = 0;
+  function hunters() {
+    clearTimeout(teamTimer);
+    teamTimer = setTimeout(() => { if (team) team.close(); team = null; }, 60000);
+    team = team || Engine.team();
+    return team;
+  }
   async function hunt() {
     const game = cur;
     const line = moves();
@@ -358,11 +386,23 @@
     draw();
     const same = () => game === cur && !cur.over && moves().join() === line.join();
     const key = `brilliant ${line.join()}`;
-    let found = game.looks.get(key);
+    const gift = game.looks.get(`gift ${line.join()}`);
+    let found = game.looks.get(key) || (gift && { uci: gift, kind: 'brilliant' });
     let failed = false;
     if (!found) {
       try {
-        found = await Brilliant.advise(game.g, (o) => (same() ? Engine.analyse(line, { ...o, fen: game.fen }) : null));
+        const bot = findBot(game.bot);
+        const power = strength(bot);
+        const crew = hunters();
+        found = await Brilliant.advise(new Chess(game.g.fen()), (o, extra = [], lane = 0) => {
+          if (!same()) return null;
+          const { fen, ...rest } = o;
+          return crew.analyse(fen ? [] : [...line, ...extra], { ...rest, fen: fen || game.fen }, lane);
+        }, {
+          lanes: crew.size,
+          budget: game.clock ? Math.min(5000, left(game.me) / 25) : 5000,
+          guess: power !== 'max' && power <= 1200 && !bot.gifts ? (g) => Bot.pick(g, power, Math.random, bot.style || {}) : null,
+        });
       } catch { failed = true; }
       if (found && same()) game.looks.set(key, found);
     }
