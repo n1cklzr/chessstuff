@@ -34,3 +34,22 @@ test('plays an ordinary move when nothing can be given away', async () => {
   const r = await Brilliant.choose(new Chess(), engine([{ cp: 20, pv: ['e2e4', 'e7e5', 'g1f3'] }], []), quiet);
   assert.deepEqual([r.uci, r.kind], ['quiet', 'plain']);
 });
+
+// The hint button: same hunt, only good moves.
+const LEGAL = 'r2qkbnr/ppp2p1p/2np2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 6';
+const deep = (all, offers, checked) => async (o) => (!o.only ? all : o.depth === 18 ? checked : offers);
+test('the hint finds a brilliant that survives the deeper look', async () => {
+  const good = { cp: 250, pv: ['f3e5', 'g4d1', 'c4f7'] };
+  const other = { cp: 40, pv: ['h2h3', 'g4f3'] };
+  const r = await Brilliant.advise(new Chess(LEGAL), deep([good, other], [good], [good, other]));
+  assert.deepEqual(r, { uci: 'f3e5', kind: 'brilliant' });
+});
+test('the hint drops a sacrifice that the deeper look refutes', async () => {
+  const good = { cp: 60, pv: ['h2h3', 'g4f3'] };
+  const r = await Brilliant.advise(new Chess(LEGAL), deep([good], [{ cp: 60, pv: ['f3e5', 'g4d1'] }], [good, { cp: -300, pv: ['f3e5', 'g4d1'] }]));
+  assert.deepEqual(r, { uci: 'h2h3', kind: 'plain' });
+});
+test('the hint always takes mate in one', async () => {
+  const r = await Brilliant.advise(new Chess(MATE), engine([{ mate: 1, pv: ['c5c8'] }], [{ cp: 900, pv: ['d7f6', 'f2f6'] }]));
+  assert.deepEqual(r, { uci: 'c5c8', kind: 'plain' });
+});

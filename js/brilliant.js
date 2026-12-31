@@ -83,6 +83,35 @@
     return u && { uci: u, kind: 'plain', skipped: null };
   }
 
-  root.Brilliant = { choose, offers };
+  // The same hunt as advice: only moves that are good, sacrifices included.
+  // Resolves to { uci, kind }: brilliant, sacrifice, setup or plain.
+  async function advise(g, ask) {
+    const lines = await ask({ depth: 16, time: 450, lines: 4 });
+    if (!lines || !lines.length) return null;
+    const best = lines[0];
+    const top = Review.chances(best);
+    const list = best.mate === 1 ? [] : offers(g);
+    if (list.length) {
+      const looks = await ask({ depth: 14, time: 500, lines: Math.min(8, list.length), only: list.map(Chess.uci) });
+      if (!looks) return null;
+      const close = looks.filter((l) => top - Review.chances(l) <= 6 && Review.chances(l) >= 48).map((l) => l.pv[0]).slice(0, 3);
+      // A sacrifice has to hold up next to the best move in one deeper look.
+      const rivals = [...new Set([...lines.slice(0, 2).map((l) => l.pv[0]), ...close])];
+      const deep = close.length ? await ask({ depth: 18, time: 900, lines: rivals.length, only: rivals }) : [];
+      if (!deep) return null;
+      const picks = deep.filter((l) => close.includes(l.pv[0])).map((l) => {
+        const label = Review.classify(g, g.find(l.pv[0]), { before: deep, after: [{ ...Review.flip(l), pv: l.pv.slice(1) }], previous: null }).label;
+        const now = Review.chances(l);
+        const fine = Review.chances(deep[0]) - now <= 4 && now >= 50 && given(g, l.pv) >= 2;
+        return { uci: l.pv[0], kind: label === 'brilliant' ? 'brilliant' : fine ? 'sacrifice' : null };
+      }).filter((x) => x.kind);
+      if (picks.length) return picks.find((x) => x.kind === 'brilliant') || picks[0];
+      if (deep.length) return { uci: deep[0].pv[0], kind: 'plain' };
+    }
+    const sharp = best.mate > 0 ? null : lines.find((l) => top - Review.chances(l) <= 3 && leadsToOne(g, l.pv));
+    return sharp ? { uci: sharp.pv[0], kind: 'setup' } : { uci: best.pv[0], kind: 'plain' };
+  }
+
+  root.Brilliant = { choose, advise, offers };
   if (typeof module !== 'undefined') module.exports = root.Brilliant;
 })(typeof self !== 'undefined' ? self : globalThis);

@@ -189,7 +189,7 @@
   /* ---------- Bots ---------- */
   const MODES = {
     challenge: ['Challenge', 'No help of any kind', 3, { takebacks: false, hints: false, eval: false, feedback: false }],
-    friendly: ['Friendly', 'Takebacks and hints allowed', 2, { takebacks: true, hints: true, eval: false, feedback: false }],
+    friendly: ['Friendly', 'Takebacks and both hints allowed', 2, { takebacks: true, hints: true, eval: false, feedback: false }],
     assisted: ['Assisted', 'All tools available', 1, ALL_HELP],
     custom: ['Custom', 'Choose your own settings', 1, null],
   };

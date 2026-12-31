@@ -82,8 +82,8 @@
     Board.show({
       board: cur.boards[ply], last, turn: cur.g.turn, legal: can ? cur.g.moves() : [],
       movable: !can ? null : cur.kind === 'pass' ? 'both' : cur.me, premove: can && cur.kind !== 'pass', inCheck: can && cur.g.inCheck(),
-      tint: label ? UI.tint(label) : null, badge: label && last ? { sq: last.to, svg: UI.badgeArt(label) } : null,
-      checked: now && cur.hint ? cur.hint.from : -1, arrows: now && cur.hint && cur.hint.full ? [{ uci: cur.hint.uci }] : [],
+      tint: label ? UI.tint(label) : null, badge: now && cur.hint && cur.hint.full && cur.hint.kind === 'brilliant' ? { sq: parse(cur.hint.uci.slice(2, 4)), svg: UI.badgeArt('brilliant') } : label && last ? { sq: last.to, svg: UI.badgeArt(label) } : null,
+      checked: now && cur.hint ? cur.hint.from : -1, arrows: now && cur.hint && cur.hint.full ? [{ uci: cur.hint.uci, color: cur.hint.kind && UI.tint('brilliant') }] : [],
     });
     UI.rows(cur.white, cur.black, cur.boards[ply], { clocks: !!cur.clock });
     if (cur.clock) UI.clocks({ w: left('w'), b: left('b') }, cur.clock.running);
@@ -130,7 +130,7 @@
     } else if (cur.kind === 'lichess') {
       main = `<div class="acts">${b('draw', 'draw', cur.drawAsk === 'you' ? 'Draw offered' : 'Draw', cur.drawAsk === 'you' || n < 2 ? 'disabled' : '')}${b('resign', n < 2 ? 'close' : 'flag', n < 2 ? 'Abort' : 'Resign')}${b('takeback', 'undo', cur.backAsk === 'you' ? 'Asked' : 'Takeback', cur.backAsk === 'you' || n < 2 ? 'disabled' : '')}</div>`;
     } else if (cur.kind === 'bot') {
-      main = `<div class="acts">${b('resign', 'flag', 'Resign')}${cur.help.hints ? b('hint', 'hint', cur.thinkingHint ? 'Thinking' : 'Hint', mineToMove() && !cur.thinkingHint ? '' : 'disabled') : ''}${cur.help.takebacks ? b('undo', 'undo', 'Undo', n > (cur.me === cur.first ? 0 : 1) ? '' : 'disabled') : ''}</div>`;
+      main = `<div class="acts">${b('resign', 'flag', 'Resign')}${cur.help.hints ? b('hint', 'hint', cur.thinkingHint === 'hint' ? 'Thinking' : 'Hint', mineToMove() && !cur.thinkingHint ? '' : 'disabled') + b('brilliant', 'brilliant', cur.thinkingHint === 'brilliant' ? 'Hunting' : 'Brilliant', mineToMove() && !cur.thinkingHint ? 'title="A good move, a brilliant one if there is any"' : 'disabled') : ''}${cur.help.takebacks ? b('undo', 'undo', 'Undo', n > (cur.me === cur.first ? 0 : 1) ? '' : 'disabled') : ''}</div>`;
     } else main = `<div class="acts">${b('resign', 'flag', 'Resign')}${b('agree', 'draw', 'Draw')}${b('undo', 'undo', 'Undo', n ? '' : 'disabled')}</div>`;
     const nav = (act, ic, text, off) => `<button class="icon" data-act="${act}" aria-label="${text}" ${off ? 'disabled' : ''}>${icon(ic)}</button>`;
     UI.put(box, `<div class="steps">${nav('first', 'first', 'First move', !at)}${nav('prev', 'prev', 'Previous move', !at)}${nav('next', 'next', 'Next move', at === n)}${nav('last', 'last', 'Last move', at === n)}${nav('flip', 'flip', 'Flip board')}</div>${main}`);
@@ -149,6 +149,7 @@
     else if (cur.backAsk === 'them') html = ask('Your opponent asks to take back a move.', 'takeback');
     else if (cur.gone) html = secs(cur.gone) ? `<span>Your opponent left. You can claim the win in ${secs(cur.gone)} s.</span>` : '<span>Your opponent left.</span><button class="btn small green" data-act="claim">Claim win</button>';
     else if (cur.firstMove && cur.sans.length < 2) html = `<span>${mineToMove() ? 'Make your first move' : 'Waiting for the first move'}: ${secs(cur.firstMove)} s</span>`;
+    else if (cur.hint && cur.hint.kind && cur.view === null) html = `${UI.badge(cur.hint.kind === 'brilliant' ? 'brilliant' : 'best')}<span>${FOUND[cur.hint.kind]}${cur.hint.full ? '' : ' Tap again to see it.'}</span>`;
     UI.put(box, html);
     box.hidden = !html;
   }
@@ -329,8 +330,9 @@
   async function hint() {
     const game = cur;
     const ply = cur.sans.length;
-    if (cur.hint) { cur.hint.full = true; draw(); return; }
-    cur.thinkingHint = true;
+    if (cur.hint && !cur.hint.kind) { cur.hint.full = true; draw(); return; }
+    cur.hint = null;
+    cur.thinkingHint = 'hint';
     draw();
     const look = await lookAt(game, ply);
     game.thinkingHint = false;
@@ -339,6 +341,35 @@
       const u = look[0].pv[0];
       cur.hint = { uci: u, from: parse(u.slice(0, 2)), full: false };
     } else if (!look) toast('The engine could not load, so there is no hint.');
+    draw();
+  }
+
+  // The second hint: hunts for a brilliant move, settles for a good one.
+  const FOUND = {
+    brilliant: 'There is a brilliant move here!', sacrifice: 'You can give something away here, and it works.',
+    setup: 'No brilliant yet, but this good move can set one up.', plain: 'No brilliant here. This is a good move.',
+  };
+  async function hunt() {
+    const game = cur;
+    const line = moves();
+    if (cur.hint && cur.hint.kind) { cur.hint.full = true; draw(); return; }
+    cur.hint = null;
+    cur.thinkingHint = 'brilliant';
+    draw();
+    const same = () => game === cur && !cur.over && moves().join() === line.join();
+    const key = `brilliant ${line.join()}`;
+    let found = game.looks.get(key);
+    let failed = false;
+    if (!found) {
+      try {
+        found = await Brilliant.advise(game.g, (o) => (same() ? Engine.analyse(line, { ...o, fen: game.fen }) : null));
+      } catch { failed = true; }
+      if (found && same()) game.looks.set(key, found);
+    }
+    game.thinkingHint = false;
+    if (game !== cur) return;
+    if (found && same()) cur.hint = { ...found, from: parse(found.uci.slice(0, 2)), full: false };
+    else if (failed) toast('The engine could not load, so there is no hint.');
     draw();
   }
 
@@ -446,6 +477,7 @@
       case 'flip': Board.flip(); draw(); break;
       case 'undo': if (!cur.over && cur.sans.length) undo(); break;
       case 'hint': if (mineToMove()) hint(); break;
+      case 'brilliant': if (cur.kind === 'bot' && cur.help.hints && mineToMove() && !cur.thinkingHint) hunt(); break;
       case 'agree': if (await UI.confirm('Agree to a draw?', 'Draw')) finish({ winner: null, reason: 'agreement' }); break;
       case 'resign': {
         const game = cur;
